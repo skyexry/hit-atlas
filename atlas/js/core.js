@@ -20,9 +20,38 @@ export const GENRE_COLOR = {
 export const genreBucket = g => (NAMED_GENRES.includes(g) ? g : "Other");
 
 export const COLORS = {
-  vinyl: "#161412", vinyl2: "#26221d", grooveEmpty: "#3a352f", label: "#efe5cf",
-  paper: "#f4efe6", paper3: "#e0d6c4", ink: "#17140f", ink2: "#4f483e", rule: "#d4c9b6",
+  // The records are physical objects: vinyl, labels, and marks look the same in both themes.
+  vinyl: "#161412", vinyl2: "#26221d", grooveEmpty: "#3a352f", label: "#efe5cf", mark: "#f4efe6", labelInk: "#17140f",
+  // Page colours follow the theme; applyTheme() points them at the CSS custom properties.
+  paper: "#f4efe6", paper2: "#ebe4d6", paper3: "#e0d6c4", ink: "#17140f", ink2: "#4f483e", ink3: "#6b6357", rule: "#d4c9b6",
+  muted: "#d9d0c1", coverage: "#9f968a", elsewhere: "#a39a8d", land: "#e6decf", landHi: "#d6cab3", loveRef: "#c9bfae",
 };
+const THEMED = {
+  paper: "--paper", paper2: "--paper-2", paper3: "--paper-3", ink: "--ink", ink2: "--ink-2", ink3: "--ink-3", rule: "--rule",
+  muted: "--muted-line", coverage: "--coverage-bar", elsewhere: "--elsewhere", land: "--land", landHi: "--land-hi", loveRef: "--love-ref",
+};
+const DARK = "(prefers-color-scheme: dark)";
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// Charts paint page colours as var(--…), so an open page follows a system theme change without
+// redrawing. A browser that can't resolve var() inside SVG attributes gets the current values
+// instead, and reloads if the system theme changes.
+export function applyTheme() {
+  let live = false;
+  try {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg"), probe = document.createElementNS(NS, "rect");
+    probe.setAttribute("fill", "var(--hit-atlas-probe, rgb(1, 2, 3))");
+    svg.append(probe);
+    document.documentElement.append(svg);
+    live = getComputedStyle(probe).fill === "rgb(1, 2, 3)";
+    svg.remove();
+  } catch { live = false; }
+  for (const [k, name] of Object.entries(THEMED)) COLORS[k] = live ? `var(${name})` : (cssVar(name) || COLORS[k]);
+  GENRE_COLOR["Jazz/Swing"] = live ? "var(--g-jazz)" : (cssVar("--g-jazz") || GENRE_COLOR["Jazz/Swing"]);
+  if (!live) window.matchMedia(DARK).addEventListener("change", () => location.reload());
+  return live;
+}
 
 const STATUS_TEXT = {
   instrumental: "Instrumental: no lyrics to annotate",
@@ -42,11 +71,13 @@ function lum(hex) {
     .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
-export function textOn(hex) {
+// Text inside a coloured fill is near-black or white in either theme, whichever contrasts more.
+export function textOn(color) {
+  const hex = color.startsWith("var(") ? cssVar(color.slice(4, -1).split(",")[0].trim()) : color;
   const L = lum(hex);
   const onWhite = 1.05 / (L + 0.05);
-  const onInk = (L + 0.05) / (lum(COLORS.ink) + 0.05);
-  return onInk >= onWhite ? COLORS.ink : "#ffffff";
+  const onInk = (L + 0.05) / (lum(COLORS.labelInk) + 0.05);
+  return onInk >= onWhite ? COLORS.labelInk : "#ffffff";
 }
 
 export function mainFeeling(shares) {
@@ -80,14 +111,19 @@ export async function loadAtlas(url) {
       artists: (s.c || []).map(i => artists[i]),
     };
     if (s.e) {
-      const marks = new Map((s.m || []).map(([i, l]) => [i, meta.labels[l]]));
+      // [segment, label, 0?]: a trailing 0 marks a chunk that continues a section begun earlier.
+      const marks = new Map((s.m || []).map(([i, l, cont]) => [i, { text: meta.labels[l], start: cont !== 0 }]));
       const sarcasm = new Set(s.z || []);
+      const others = s.k ? s.k.split("|") : [];
+      const why = new Map(s.r || []);
       let prev = 0;
       song.segments = [...s.e].map((code, i) => {
         const end = s.x[i] / 1000;
         const seg = {
           i, code, astra: meta.astra[code], cat: CAT[code] || "outside",
-          start: prev, end, label: marks.get(i) || null, sarcasm: sarcasm.has(i),
+          start: prev, end, label: marks.get(i)?.text || null, labelStart: marks.get(i)?.start ?? false, sarcasm: sarcasm.has(i),
+          secondary: [...(others[i] || "")].map(c => ({ code: c, astra: meta.astra[c], cat: CAT[c] || "outside" })),
+          rationale: why.get(i) || null,
         };
         prev = end;
         return seg;

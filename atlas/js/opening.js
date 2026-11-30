@@ -1,7 +1,7 @@
 // The opening: one record, 68 grooves, and a short skippable story in steps.
 import { FEELINGS, FEELING, pct, yearLabel, el, reducedMotion } from "./core.js";
 import { createHeroRecord, drawSongRecord } from "./record.js";
-import { listenLink, fetchArtwork } from "./listen.js";
+import { listenLink, fetchArtwork, spotifyTrackUrl, spotifySearchUrl } from "./listen.js";
 
 const mean = a => a.reduce((t, v) => t + v, 0) / a.length;
 
@@ -39,13 +39,18 @@ export function storyFacts(data) {
 }
 
 const fmt1 = v => v.toFixed(1);
+function openButton(entry, onOpen) {
+  const btn = el("button", { type: "button", class: "btn btn-line f-open", "aria-label": `Open the record: ${entry.title}` }, "Open the record");
+  btn.addEventListener("click", () => onOpen(entry));
+  return btn;
+}
 function setText(id, nodes) {
   const n = document.getElementById(id);
   if (n) n.replaceChildren(...[].concat(nodes));
 }
 const b = text => el("b", { text });
 
-export function initOpening(data, { onPickYear }) {
+export function initOpening(data, { onPickYear, dialog }) {
   const f = storyFacts(data);
   const years = data.years;
   const svg = document.getElementById("hero-record");
@@ -101,12 +106,23 @@ export function initOpening(data, { onPickYear }) {
     ] : []),
   ]);
 
-  // Featured songs
-  for (const card of document.querySelectorAll(".feature[data-feature]")) {
+  // Featured songs: each card opens the shared song view; the hero lists them all as shortcuts.
+  const featured = [...document.querySelectorAll(".feature[data-feature]")].map(card => {
     const [y, r] = card.dataset.feature.split("-").map(Number);
     const entry = (data.entries.get(y) || []).find(e => e.rank === r);
-    if (entry) renderFeature(card, entry, data.yearMap.get(y));
+    const step = card.closest(".step");
+    return entry ? { card, entry, step: +step.dataset.step, id: step.id } : null;
+  }).filter(Boolean);
+  const featuredEntries = featured.map(d => d.entry);
+  const openFeatured = entry => dialog && dialog.open(entry, featuredEntries, { source: "opening" });
+  for (const d of featured) renderFeature(d.card, d.entry, data.yearMap.get(d.entry.year), openFeatured);
+  const index = document.getElementById("feature-index");
+  if (index) {
+    index.replaceChildren(...featured.map(d => el("li", {},
+      el("a", { href: `#${d.id}` }, el("b", { text: yearLabel(d.entry.year, data.yearMap.get(d.entry.year).est) }), ` ${d.entry.title}`,
+        el("span", { class: "sr-only", text: ` by ${d.entry.artist}, jump to its part of the story` })))));
   }
+  const sound = createHeroSound(data, hero);
 
   // Readout + hover
   let stepYear = 0;
@@ -160,8 +176,10 @@ export function initOpening(data, { onPickYear }) {
     const s = STEPS[n] || STEPS[0];
     hero.emphasize(s);
     stepYear = Math.max(0, at(s.year));
-    hero.moveNeedle(stepYear, !reducedMotion());
+    hero.moveNeedle(stepYear, !reducedMotion(), true);
     readYear(stepYear);
+    const feat = featured.find(d => d.step === n);
+    sound.cue(feat ? feat.entry : null);
   }
   const observer = new IntersectionObserver(items => {
     const visible = items.filter(x => x.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
@@ -169,6 +187,7 @@ export function initOpening(data, { onPickYear }) {
   }, { rootMargin: "-45% 0px -45% 0px", threshold: [0, 0.01] });
   steps.forEach(s => observer.observe(s));
   activate(0);
+  window.hitAtlasOpening = { hero, sound, featured: featuredEntries };
 
   // Light moves across the vinyl as the reader scrolls (no autoplay motion).
   const sheen = document.querySelector(".hero-sheen");
@@ -185,7 +204,126 @@ export function initOpening(data, { onPickYear }) {
   }, { passive: true });
 }
 
-function renderFeature(card, entry, year) {
+// ── Sound: off until the reader turns it on; then each featured step cues its matched recording ──
+// Uses Spotify's iFrame API, loaded only after the reader asks for sound. Spotify plays a preview
+// unless the listener is signed in. Songs without a matched recording get a search link instead.
+function createHeroSound(data, hero) {
+  const toggle = document.getElementById("hero-sound");
+  const bar = document.getElementById("now-playing");
+  const playBtn = document.getElementById("np-play");
+  const offBtn = document.getElementById("np-off");
+  const ctx = document.getElementById("np-context");
+  const status = document.getElementById("np-status");
+  const host = document.getElementById("np-embed");
+  if (!toggle || !bar) return { cue() {} };
+  let on = false, controller = null, apiPromise = null, current = null, loaded = null;
+  let paused = true, userPaused = false, failed = null;
+  const uri = e => `spotify:track:${e.spotify}`;
+
+  function loadApi() {
+    if (!apiPromise) {
+      apiPromise = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("The Spotify player didn’t load.")), 12000);
+        window.onSpotifyIframeApiReady = api => { clearTimeout(timer); resolve(api); };
+        const s = document.createElement("script");
+        s.src = "https://open.spotify.com/embed/iframe-api/v1";
+        s.async = true;
+        s.onerror = () => { clearTimeout(timer); reject(new Error("The Spotify player couldn’t load here.")); };
+        document.head.append(s);
+      });
+    }
+    return apiPromise;
+  }
+  function makeController(api, entry) {
+    return new Promise(resolve => {
+      const mount = document.createElement("div");
+      host.replaceChildren(mount);
+      api.createController(mount, { uri: uri(entry), width: "100%", height: 80 }, c => {
+        c.addListener("playback_update", e => {
+          paused = !!e.data.isPaused;
+          render();
+        });
+        resolve(c);
+      });
+    });
+  }
+  function render() {
+    toggle.setAttribute("aria-pressed", String(on));
+    toggle.querySelector(".hs-text").textContent = on ? "Sound on" : "Sound off";
+    bar.hidden = !on;
+    const playable = !!(on && current && current.spotify && controller && !failed && loaded === current);
+    playBtn.disabled = !playable;
+    playBtn.textContent = playable && !paused ? "❚❚" : "▶";
+    playBtn.setAttribute("aria-label", playable && !paused ? "Pause the featured song" : "Play the featured song");
+    hero.setPlaying(playable && !paused);
+  }
+  function describe(entry) {
+    const y = data.yearMap.get(entry.year);
+    ctx.replaceChildren(el("b", { text: `Featured · No. ${entry.rank}, ${yearLabel(entry.year, y.est)}` }), ` ${entry.title} · ${entry.artist}`);
+  }
+  async function cue(entry) {
+    if (entry) current = entry;
+    if (!on) { render(); return; }
+    if (!current) {
+      ctx.textContent = "Sound is on.";
+      status.textContent = "Scroll to a featured song to hear it.";
+      host.hidden = true;
+      render();
+      return;
+    }
+    const target = current;
+    describe(target);
+    if (!target.spotify) {
+      if (controller && !paused) controller.pause();
+      host.hidden = true;
+      status.replaceChildren("Hit Atlas has no matched recording to play for this song. ",
+        el("a", { href: spotifySearchUrl(target.title, target.artist), target: "_blank", rel: "noopener", text: "Search Spotify ↗" }));
+      render();
+      return;
+    }
+    if (failed) {
+      status.replaceChildren(`${failed} `, el("a", { href: spotifyTrackUrl(target.spotify), target: "_blank", rel: "noopener", text: "Open it on Spotify ↗" }));
+      render();
+      return;
+    }
+    host.hidden = false;
+    if (loaded === target) { render(); return; }
+    try {
+      status.textContent = "Cueing the recording…";
+      const api = await loadApi();
+      if (!controller) controller = await makeController(api, target);
+      else controller.loadUri(uri(target));
+      loaded = target;
+      if (current !== target || !on) { render(); return; }
+      if (!userPaused) controller.play();
+      status.textContent = "Spotify plays a preview unless you’re signed in. Pause any time.";
+    } catch (err) {
+      failed = err.message;
+      host.hidden = true;
+      status.replaceChildren(`${failed} `, el("a", { href: spotifyTrackUrl(target.spotify), target: "_blank", rel: "noopener", text: "Open it on Spotify ↗" }));
+    }
+    render();
+  }
+  function setOn(next) {
+    on = next;
+    if (on) { userPaused = false; render(); cue(null); }
+    else { if (controller && !paused) controller.pause(); render(); }
+  }
+  toggle.addEventListener("click", () => setOn(!on));
+  document.addEventListener("hit-atlas:audio", evt => {
+    if (evt.detail && evt.detail.source !== "hero" && controller && !paused) { userPaused = true; controller.pause(); }
+  });
+  offBtn.addEventListener("click", () => { setOn(false); toggle.focus(); });
+  playBtn.addEventListener("click", () => {
+    if (!controller) return;
+    userPaused = !paused;
+    controller.togglePlay();
+  });
+  render();
+  return { cue, state: () => ({ on, paused, userPaused, failed, current: current && current.title, loaded: loaded && loaded.title }) };
+}
+
+function renderFeature(card, entry, year, onOpen) {
   const song = entry.song;
   const art = el("div", { class: "f-art" });
   const svgNS = "http://www.w3.org/2000/svg";
@@ -204,7 +342,7 @@ function renderFeature(card, entry, year) {
     el("p", { class: "f-title", text: entry.title }),
     el("p", { class: "f-artist", text: entry.artist }),
     el("p", { class: "f-share" }, ...shares.flatMap((d, i) => [i ? " · " : "", el("b", { text: pct(d.v, 0) }), ` ${d.x.label.toLowerCase()}`])),
-    listenLink(entry)));
+    el("div", { class: "f-actions" }, openButton(entry, onOpen), listenLink(entry))));
   if (entry.spotify) {
     fetchArtwork(entry.spotify).then(a => {
       if (!a) return;

@@ -10,7 +10,6 @@ const nameOf = code => regionName.of(code) || code;
 const shortName = code => SHORT[code] || nameOf(code);
 // Origins too small for the 110m basemap still get a record at their coordinates.
 const OFF_MAP = { BB: [-59.54, 13.19], IM: [-4.55, 54.24], SG: [103.82, 1.35], VC: [-61.2, 13.25] };
-const UK_INK = COLORS.ink, ELSEWHERE = "#a39a8d";
 const ORIGIN_LABEL = { b: "Born in", f: "Formed in", o: "From" };
 
 // ── Aggregation ─────────────────────────────────────────────────────────
@@ -62,10 +61,22 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     const s = periodStats(data, y, y);
     const us = s.byOrigin.get("US")?.artists.length || 0;
     const uk = s.byOrigin.get("GB")?.artists.length || 0;
-    return { year: y, est: data.yearMap.get(y).est, known: s.known, total: s.total, unknown: s.unknown, us, uk, elsewhere: s.known - us - uk };
+    // Chart-entry weight: every entry counts once, split equally across its credited artists.
+    const w = { us: 0, uk: 0, elsewhere: 0, unknown: 0 };
+    const list = data.entries.get(y) || [];
+    for (const e of list) {
+      const k = e.song.artists.length || 1;
+      for (const a of e.song.artists) w[!a.code ? "unknown" : a.code === "US" ? "us" : a.code === "GB" ? "uk" : "elsewhere"] += 1 / k;
+    }
+    w.known = w.us + w.uk + w.elsewhere;
+    const repeatsGB = [...s.byArtist.values()].filter(r => r.artist.code === "GB" && r.entries.length > 1)
+      .sort((a, b) => b.entries.length - a.entries.length || a.artist.name.localeCompare(b.artist.name));
+    return { year: y, est: data.yearMap.get(y).est, known: s.known, total: s.total, unknown: s.unknown, us, uk, elsewhere: s.known - us - uk, w, entries: list.length, repeatsGB };
   });
+  const yearlyW = yearly.map(d => ({ ...d, us: d.w.us, uk: d.w.uk, elsewhere: d.w.elsewhere, known: d.w.known, unknown: d.w.unknown }));
   const all = periodStats(data, first, last);
   const facts = originFacts(yearly, all);
+  const factsW = originFacts(yearlyW, all);
   writeDek(facts, all);
 
   const ERAS = [
@@ -153,9 +164,40 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     const gGrid = root.append("g"), gBars = root.append("g"), gNotes = root.append("g"), gAxis = root.append("g").attr("class", "axis");
     const gBrush = root.append("g").attr("class", "brush");
     let x, y, innerW, innerH, brush, silent = false;
-    document.getElementById("origin-strip-desc").textContent =
-      `Bar chart of the share of each year's credited artists with a documented origin outside the United States, ${first} to ${last}. ` +
-      `The share peaked at ${pct(facts.peak.share * 100, 0)} in ${facts.peak.year}; Britain accounts for most of it in nearly every year. Use the era buttons or the From and To menus to choose years.`;
+    let measure = "artists"; // or "entries"
+    const rowsNow = () => (measure === "entries" ? yearlyW : yearly);
+    const factsNow = () => (measure === "entries" ? factsW : facts);
+    const buttons = [...document.querySelectorAll("#strip-measure button")];
+    for (const b of buttons) b.addEventListener("click", () => {
+      if (b.dataset.measure === measure) return;
+      measure = b.dataset.measure;
+      layout();
+    });
+    // What the switch shows, computed from the data.
+    const pub = yearly.filter(d => !d.est);
+    const ukA = d => d.uk / d.known, ukW = d => d.w.uk / d.w.known;
+    const gap = pub.reduce((m, d) => (ukW(d) - ukA(d) > ukW(m) - ukA(m) ? d : m));
+    const peakW = pub.reduce((m, d) => (ukW(d) > ukW(m) ? d : m));
+    const apart = pub.filter(d => Math.abs(ukW(d) - ukA(d)) >= 0.03).length;
+    const peakA = yearly.find(d => d.year === facts.peak.year);
+    const peakNote = peakW.year === peakA.year
+      ? `Britain’s high is ${peakA.year} under both counts.`
+      : `By entries, ${peakW.year} (${pct(ukW(peakW) * 100)}) edges ${peakA.year} (${pct(ukW(peakA) * 100)}), Britain’s high by artists (${pct(ukA(peakA) * 100)}).`;
+    const named = gap.repeatsGB.slice(0, 2).map((r, i) => `${r.artist.name} (${r.entries.length}${i ? "" : " entries"})`).join(" and ");
+    function describe() {
+      const f = factsNow();
+      const entries = measure === "entries";
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.measure === measure));
+      document.getElementById("strip-title").textContent = entries
+        ? "Artists from outside the U.S., share of each year’s chart entries"
+        : "Artists from outside the U.S., share of each year’s credited artists";
+      document.getElementById("strip-note").textContent = entries
+        ? `Each chart entry counts once, split across its credited artists, so an act with several hits counts several times. The counts part most in ${gap.year}, when ${named} lift Britain from ${pct(ukA(gap) * 100, 0)} of artists to ${pct(ukW(gap) * 100, 0)} of entries. ${peakNote} The two counts differ by 3 points or more in ${apart} of ${pub.length} years.`
+        : `Each credited artist counts once a year, however many hits they had. Switch to chart entries to weight artists by their hits.`;
+      document.getElementById("origin-strip-desc").textContent =
+        `Bar chart of the share of each year's ${entries ? "chart entries (split across credited artists)" : "credited artists"} with a documented origin outside the United States, ${first} to ${last}. ` +
+        `The share peaked at ${pct(f.peak.share * 100, 0)} in ${f.peak.year}; Britain accounts for most of it in nearly every year. Use the era buttons or the From and To menus to choose years.`;
+    }
 
     function layout() {
       const W = svgNode.parentNode.clientWidth;
@@ -168,20 +210,22 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       root.attr("transform", `translate(${m.left},${m.top})`);
       x = d3.scaleBand(years, [0, innerW]).paddingInner(0.18);
       y = d3.scaleLinear([0, 0.55], [innerH, 0]);
+      const rows = rowsNow(), f = factsNow();
+      describe();
       gGrid.selectAll("line").data([0, 0.25, 0.5]).join("line").attr("x1", -4).attr("x2", innerW)
         .attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", COLORS.paper3);
       gGrid.selectAll("text").data([0, 0.25, 0.5]).join("text").attr("x", -8).attr("y", d => y(d)).attr("dy", "0.32em")
         .attr("text-anchor", "end").style("font-size", "11px").style("fill", COLORS.ink2).text(d => (d ? `${d * 100}%` : "0"));
-      const bars = gBars.selectAll("g").data(yearly, d => d.year).join(enter => {
+      const bars = gBars.selectAll("g").data(rows, d => d.year).join(enter => {
         const g = enter.append("g");
         g.append("rect").attr("class", "uk");
         g.append("rect").attr("class", "else");
         return g;
       }).attr("transform", d => `translate(${x(d.year)},0)`).attr("opacity", d => (d.est ? 0.55 : 1));
-      bars.select(".uk").attr("width", x.bandwidth()).attr("y", d => y(d.uk / d.known)).attr("height", d => innerH - y(d.uk / d.known)).attr("fill", UK_INK);
+      bars.select(".uk").attr("width", x.bandwidth()).attr("y", d => y(d.uk / d.known)).attr("height", d => innerH - y(d.uk / d.known)).attr("fill", COLORS.ink);
       bars.select(".else").attr("width", x.bandwidth())
         .attr("y", d => y((d.uk + d.elsewhere) / d.known)).attr("height", d => Math.max(0, y(d.uk / d.known) - y((d.uk + d.elsewhere) / d.known) - (d.elsewhere ? 1 : 0)))
-        .attr("fill", ELSEWHERE);
+        .attr("fill", COLORS.elsewhere);
       const ticks = years.filter(v => v % 10 === 0);
       gAxis.attr("transform", `translate(0,${innerH})`);
       gAxis.selectAll("text").data([...ticks, last]).join("text").attr("x", d => x(d) + x.bandwidth() / 2).attr("y", 16)
@@ -189,14 +233,14 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       gAxis.selectAll("line").data([0]).join("line").attr("x2", innerW).attr("stroke", COLORS.ink2);
 
       // Notes: the peak, and the long low stretch.
-      const p = yearly.find(d => d.year === facts.peak.year);
+      const p = rows.find(d => d.year === f.peak.year);
       const notes = [
-        { x: x(p.year) + x.bandwidth() / 2, y: y((p.uk + p.elsewhere) / p.known) - 6, text: `${p.year}: ${pct(facts.peak.share * 100, 0)} from outside the U.S.`, anchor: "middle" },
-        { x: x(facts.low.from), y: y(facts.low.max) - 8, text: narrow ? `Under ${underPct(facts.low.max)}% every year` : `${facts.low.from}–${facts.low.to}: under ${underPct(facts.low.max)}% every year`, anchor: "start" },
+        { x: x(p.year) + x.bandwidth() / 2, y: y((p.uk + p.elsewhere) / p.known) - 6, text: `${p.year}: ${pct(f.peak.share * 100, 0)} from outside the U.S.`, anchor: "middle" },
+        { x: x(f.low.from), y: y(f.low.max) - 8, text: narrow ? `Under ${underPct(f.low.max)}% every year` : `${f.low.from}–${f.low.to}: under ${underPct(f.low.max)}% every year`, anchor: "start" },
       ];
       gNotes.selectAll("text").data(notes).join("text").attr("class", "era-label").attr("x", d => d.x).attr("y", d => d.y)
         .attr("text-anchor", d => d.anchor).text(d => d.text);
-      gNotes.selectAll("line").data([facts.low]).join("line").attr("class", "era-rule")
+      gNotes.selectAll("line").data([f.low]).join("line").attr("class", "era-rule")
         .attr("x1", d => x(d.from)).attr("x2", d => x(d.to) + x.bandwidth()).attr("y1", d => y(d.max) - 4).attr("y2", d => y(d.max) - 4);
 
       brush = d3.brushX().extent([[0, -4], [innerW, innerH]])
@@ -216,14 +260,20 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       gBrush.on("pointermove", evt => {
         const yr = yearAt(d3.pointer(evt, root.node())[0]);
         const d = yearly.find(v => v.year === yr);
+        const byEntries = measure === "entries";
+        const v = byEntries ? { ...d.w } : d;
+        const n = val => (byEntries ? val.toFixed(1) : String(val));
         showTip([
           el("div", { class: "tt-head", text: yearLabel(d.year, d.est) }),
-          el("div", { class: "tt-sub", text: `${d.known} of ${d.total} credited artists with a documented origin` }),
-          tipRow(UK_INK, pct(d.uk / d.known * 100), `U.K. (${d.uk})`),
-          tipRow(ELSEWHERE, pct(d.elsewhere / d.known * 100), `elsewhere outside the U.S. (${d.elsewhere})`),
-          tipRow("#d4c9b6", pct(d.us / d.known * 100), `U.S. (${d.us})`),
+          el("div", { class: "tt-sub", text: byEntries
+            ? `${d.entries} chart entries, each split across its credited artists${d.w.unknown ? ` (${d.w.unknown.toFixed(1)} of the weight has no documented origin)` : ""}`
+            : `${d.known} of ${d.total} credited artists with a documented origin` }),
+          tipRow(COLORS.ink, pct(v.uk / v.known * 100), `U.K. (${n(v.uk)})`),
+          tipRow(COLORS.elsewhere, pct(v.elsewhere / v.known * 100), `elsewhere outside the U.S. (${n(v.elsewhere)})`),
+          tipRow(COLORS.rule, pct(v.us / v.known * 100), `U.S. (${n(v.us)})`),
+          byEntries && d.repeatsGB.length ? el("div", { class: "tt-note", text: `British acts with several entries: ${d.repeatsGB.slice(0, 3).map(r => `${r.artist.name} ${r.entries.length}`).join(", ")}` }) : null,
           el("div", { class: "tt-note", text: "Drag to choose years · click for one year" }),
-        ], evt.clientX, evt.clientY);
+        ].filter(Boolean), evt.clientX, evt.clientY);
       }).on("pointerleave", hideTip);
       update(state);
     }
@@ -263,7 +313,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       projection = d3.geoEqualEarth().fitExtent([[6, 6], [W - 6, H - 6]], { type: "FeatureCollection", features: land });
       path = d3.geoPath(projection);
       gLand.selectAll("path").data(land, f => f.properties.code).join("path")
-        .attr("d", path).attr("fill", "#e6decf").attr("stroke", COLORS.paper).attr("stroke-width", 0.6);
+        .attr("d", path).attr("fill", COLORS.land).attr("stroke", COLORS.paper).attr("stroke-width", 0.6);
       positions.clear();
       update(state, false);
     }
@@ -290,7 +340,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         positions.set(n.code, [n.x, n.y]);
       }
 
-      gLand.selectAll("path").attr("fill", f => (f.properties.code === s.origin ? "#d6cab3" : "#e6decf"))
+      gLand.selectAll("path").attr("fill", f => (f.properties.code === s.origin ? COLORS.landHi : COLORS.land))
         .attr("stroke", f => (f.properties.code === s.origin ? COLORS.ink : COLORS.paper))
         .attr("stroke-width", f => (f.properties.code === s.origin ? 1.2 : 0.6));
       gLand.selectAll("path").filter(f => f.properties.code === s.origin).raise();
@@ -509,6 +559,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   }).observe(document.getElementById("origins"));
 
   setPeriod(initialYear ?? first, initialYear ?? last);
+  window.hitAtlasOrigins = { yearly, facts, factsW };
 }
 
 // ── Facts for the copy ──────────────────────────────────────────────────

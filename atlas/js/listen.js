@@ -25,21 +25,21 @@ export function fetchArtwork(id) {
 export function listenLink(entry) {
   if (entry.spotify) {
     return el("a", { class: "listen", href: spotifyTrackUrl(entry.spotify), target: "_blank", rel: "noopener" },
-      el("span", { class: "play", "aria-hidden": "true", text: "▶" }),
-      `Play on Spotify`,
+      el("span", { class: "play", "aria-hidden": "true", text: "↗" }),
+      "Open in Spotify",
       el("span", { class: "sr-only", text: " (matched recording, opens in a new tab)" }));
   }
   return el("span", {},
     el("a", { class: "listen search", href: spotifySearchUrl(entry.title, entry.artist), target: "_blank", rel: "noopener" },
       el("span", { class: "play", "aria-hidden": "true", text: "⌕" }),
-      "Search on Spotify",
+      "Search Spotify",
       el("span", { class: "sr-only", text: " (opens in a new tab)" })),
     el("span", { class: "listen-note", text: "search, not a verified match" }));
 }
 
 export function embedFrame(id, title) {
   return el("iframe", {
-    class: "sd-embed", title: `Spotify player: ${title}`, loading: "lazy", height: "80",
+    class: "sd-embed", title: `Spotify player: ${title}`, height: "152",
     allow: "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",
     src: `https://open.spotify.com/embed/track/${encodeURIComponent(id)}?utm_source=hit-atlas`,
   });

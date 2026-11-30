@@ -4,7 +4,6 @@ import {
   pct, yearLabel, el, showTip, hideTip, tipRow, anchorTip, textOn, statusText, reducedMotion,
 } from "./core.js";
 import { drawSongRecord, spiral, spiralPath } from "./record.js";
-import { listenLink, fetchArtwork, embedFrame } from "./listen.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const FIVE = ["love", "joy", "sadness", "anger", "outside"];
@@ -17,7 +16,7 @@ export function initHeart(data, store, facts, dialog) {
     crate(data, store, dialog),
     feelings(data, store),
     genrePie(data, store),
-    multiples(data, store),
+    genreViews(data, store),
     annualTable(data, store),
   ];
   store.subscribe((state, changed) => views.forEach(v => v.update(state, changed)));
@@ -182,7 +181,7 @@ function lineChart(data, store, facts) {
       .attr("x", d => x(d.year) - bw / 2 + 0.5).attr("width", Math.max(1, bw - 1.2)).attr("y", cy0).attr("height", ch).attr("fill", COLORS.paper3);
     gCov.selectAll("rect.fg").data(years).join("rect").attr("class", "fg")
       .attr("x", d => x(d.year) - bw / 2 + 0.5).attr("width", Math.max(1, bw - 1.2))
-      .attr("y", d => cy0 + ch * (1 - d.annotated / d.songs)).attr("height", d => ch * d.annotated / d.songs).attr("fill", "#9f968a");
+      .attr("y", d => cy0 + ch * (1 - d.annotated / d.songs)).attr("height", d => ch * d.annotated / d.songs).attr("fill", COLORS.coverage);
     const lo = d3.min(years, d => d.annotated / d.songs);
     gCov.selectAll("text").data([0]).join("text").attr("class", "cov-label").attr("x", 0).attr("y", cy0 + ch + 13)
       .text(narrow ? `Gray bars: songs annotated (${Math.round(lo * 100)}–100%)` : `Gray bars: share of each year’s songs with annotated lyrics (${Math.round(lo * 100)}–100%)`);
@@ -268,7 +267,7 @@ function lineChart(data, store, facts) {
       svgNode.setAttribute("aria-label", `Feelings over time. Selected ${label}: ` + FIVE.map(k => `${FEELING[k].label} ${pct(sel.shares[at(k)])}`).join(", "));
     }
     const f = state.emotion;
-    const color = k => (!f || f === k ? FEELING[k].color : "#d9d0c1");
+    const color = k => (!f || f === k ? FEELING[k].color : COLORS.muted);
     const width = k => (f === k ? 3 : k === "outside" ? 1.5 : 2);
     gLines.selectAll("path").attr("stroke", d => color(d.k)).attr("stroke-width", d => width(d.k))
       .attr("opacity", d => (!f || f === d.k ? 1 : 0.9));
@@ -543,6 +542,205 @@ function genrePie(data, store) {
   return { update: (s, c) => { if (c.has("year") || c.has("genre")) render(s, c); } };
 }
 
+// ── Genre over time: one 100% stack, or 14 small multiples on one scale ──
+// Both views read the shared year and genre, so switching never loses the reader's place.
+function genreViews(data, store) {
+  const views = { stack: genreStack(data, store), multiples: multiples(data, store) };
+  const wrap = { stack: document.getElementById("genre-stack-wrap"), multiples: document.getElementById("multiples") };
+  const sub = document.getElementById("genre-view-sub");
+  const SUBS = {
+    stack: "Each chart entry splits one unit across its genre tags; the seven colored genres and Other stack to 100% every year. The genre pie beside the crate below is one slice of this chart. Hover to read a year, select one to open its crate, and pick a genre in the key to follow it.",
+    multiples: "Same scale in every panel. Hover any panel to read one year across all genres; select to jump to that year. Genres outside the seven colored ones form “Other” in the pie and the stack.",
+  };
+  let view = "stack";
+  const buttons = [...document.querySelectorAll("#genre-view button")];
+  function show(v) {
+    view = v;
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.view === v));
+    wrap.stack.hidden = v !== "stack";
+    wrap.multiples.hidden = v !== "multiples";
+    sub.textContent = SUBS[v];
+    if (v === "stack") views.stack.resize(store.get());
+  }
+  for (const b of buttons) b.addEventListener("click", () => show(b.dataset.view));
+  show(view);
+  return {
+    update: (s, c) => { views.stack.update(s, c); views.multiples.update(s, c); },
+    resize: s => { if (view === "stack") views.stack.resize(s); },
+    show, view: () => view,
+  };
+}
+
+function genreStack(data, store) {
+  const years = data.years;
+  const keys = [...NAMED_GENRES, "Other"];
+  const lastPub = years.filter(d => !d.est).at(-1).year;
+  const svgNode = document.getElementById("genre-stack");
+  const svg = d3.select(svgNode);
+  const rows = years.map(y => {
+    const r = { year: y.year, est: y.est, other: [] };
+    for (const k of keys) r[k] = 0;
+    for (const [name, v] of y.genres) {
+      const b = genreBucket(name);
+      r[b] += v;
+      if (b === "Other" && v >= 0.0005) r.other.push([name, v]);
+    }
+    r.other.sort((a, b) => b[1] - a[1]);
+    return r;
+  });
+  const byYear = new Map(rows.map(r => [r.year, r]));
+  const series = d3.stack().keys(keys)(rows); // Pop at the baseline, Other on top, as in the pie's order
+  const root = svg.append("g");
+  const gAreas = root.append("g");
+  const gGuide = root.append("g").attr("pointer-events", "none");
+  const gEst = root.append("g").attr("pointer-events", "none");
+  const gAxis = root.append("g").attr("class", "axis");
+  const gY = root.append("g").attr("class", "axis");
+  const gSel = root.append("g").attr("pointer-events", "none");
+  const gLabels = root.append("g").attr("pointer-events", "none"); // names stay readable over the year line
+  const gHover = root.append("g").attr("pointer-events", "none");
+  const overlay = root.append("rect").attr("fill", "transparent").style("cursor", "pointer");
+  let x = null, y, innerW, innerH, hoverYear = null;
+
+  // Key: one chip per band, showing the selected (or hovered) year's share; it is also the genre control.
+  const keyList = document.getElementById("genre-stack-key");
+  const keyYear = el("li", { class: "key-year" });
+  const chips = keys.map(k => {
+    const value = el("b");
+    const btn = el("button", { type: "button", "aria-pressed": "false" }, el("i", { style: `background:${GENRE_COLOR[k]}` }), el("span", { text: k }), value);
+    btn.addEventListener("click", () => store.set({ genre: store.get().genre === k ? null : k }));
+    keyList.append(el("li", {}, btn));
+    return { k, btn, value };
+  });
+  keyList.prepend(keyYear);
+
+  svgNode.setAttribute("tabindex", "0");
+  document.getElementById("genre-stack-desc").textContent = `Stacked area chart: the genre mix of each year's Year-End Hot 100 entries from ${years[0].year} to ${years.at(-1).year}, every year summing to 100%. ${years.at(-1).year} is an estimate. Use the left and right arrow keys to change the selected year; the key above the chart and the genre list beside the pie give its exact shares.`;
+
+  function layout() {
+    const W = svgNode.parentNode.clientWidth;
+    if (W < 120) return; // hidden or not laid out yet
+    const narrow = W < 640;
+    const m = { top: 26, right: 8, bottom: 26, left: 40 };
+    const H = narrow ? 260 : 320;
+    innerW = W - m.left - m.right; innerH = H - m.top - m.bottom;
+    svg.attr("viewBox", `0 0 ${W} ${H}`).attr("width", W).attr("height", H);
+    root.attr("transform", `translate(${m.left},${m.top})`);
+    x = d3.scaleLinear([years[0].year, years.at(-1).year], [0, innerW]);
+    y = d3.scaleLinear([0, 1], [innerH, 0]);
+    const area = d3.area().x(d => x(d.data.year)).y0(d => y(d[0])).y1(d => y(d[1]));
+    gAreas.selectAll("path").data(series, s => s.key).join("path")
+      .attr("class", "stack-area").attr("d", area).attr("fill", s => GENRE_COLOR[s.key])
+      .attr("stroke", COLORS.paper).attr("stroke-width", 1).attr("stroke-linejoin", "round");
+    gGuide.selectAll("line").data([0.5]).join("line").attr("x1", 0).attr("x2", innerW).attr("y1", y(0.5)).attr("y2", y(0.5))
+      .attr("stroke", COLORS.paper).attr("stroke-width", 1).attr("stroke-dasharray", "2 4").attr("opacity", 0.75);
+    gEst.selectAll("rect").data([0]).join("rect").attr("x", x(lastPub)).attr("width", innerW - x(lastPub)).attr("y", 0).attr("height", innerH)
+      .attr("fill", COLORS.paper).attr("opacity", 0.5);
+    gEst.selectAll("text").data([0]).join("text").attr("class", "stack-est").attr("x", innerW).attr("y", -8).attr("text-anchor", "end")
+      .text(`${years.at(-1).year} est.`);
+    gAxis.attr("transform", `translate(0,${innerH})`)
+      .call(d3.axisBottom(x).tickValues(d3.range(1960, years.at(-1).year + 1, narrow ? 20 : 10)).tickFormat(d3.format("d")).tickSize(4));
+    gAxis.select(".domain").remove();
+    gY.selectAll("text").data([0, 0.5, 1]).join("text").attr("x", -7).attr("y", d => y(d)).attr("dy", "0.32em").attr("text-anchor", "end")
+      .text(d => `${d * 100}%`);
+    // Direct labels sit where each band stays thickest under the whole label.
+    const step = innerW / (years.length - 1);
+    const labels = series.map(s => {
+      const w = s.key.length * 6.4 + 10, half = Math.ceil(w / 2 / step);
+      let best = null;
+      for (let i = half + 1; i < s.length - half - 2; i++) {
+        let minH = Infinity;
+        for (let j = i - half; j <= i + half; j++) minH = Math.min(minH, y(s[j][0]) - y(s[j][1]));
+        if (!best || minH > best.minH) best = { minH, i };
+      }
+      const d = s[best.i];
+      return { key: s.key, minH: best.minH, x: x(d.data.year), y: (y(d[0]) + y(d[1])) / 2 };
+    }).filter(l => l.minH >= 15);
+    gLabels.selectAll("text").data(labels, l => l.key).join("text")
+      .attr("class", "stack-label").attr("x", l => l.x).attr("y", l => l.y).attr("dy", "0.34em").attr("text-anchor", "middle")
+      .attr("fill", l => textOn(GENRE_COLOR[l.key])).text(l => l.key);
+    overlay.attr("x", -step / 2).attr("y", -m.top).attr("width", innerW + step).attr("height", innerH + m.top);
+    paint(store.get(), true);
+  }
+
+  const nearest = evt => {
+    const [px] = d3.pointer(evt, root.node());
+    return Math.max(years[0].year, Math.min(years.at(-1).year, Math.round(x.invert(px))));
+  };
+  const bandAt = (evt, yr) => {
+    const [, py] = d3.pointer(evt, root.node());
+    const v = y.invert(py), i = years.findIndex(d => d.year === yr);
+    const hit = series.find(s => v >= s[i][0] && v < s[i][1]);
+    return hit ? hit.key : null;
+  };
+  overlay.on("pointermove", evt => {
+    hoverYear = nearest(evt);
+    const r = byYear.get(hoverYear), band = bandAt(evt, hoverYear);
+    gHover.selectAll("line").data([hoverYear]).join("line").attr("class", "cursor-line").attr("stroke-dasharray", "3 3")
+      .attr("x1", x(hoverYear)).attr("x2", x(hoverYear)).attr("y1", -4).attr("y2", innerH);
+    showTip([
+      el("div", { class: "tt-head", text: r.est ? `${hoverYear} · estimate` : String(hoverYear) }),
+      ...[...keys].reverse().map(k => {
+        const row = tipRow(GENRE_COLOR[k], pct(r[k] * 100), k);
+        if (k === band) row.classList.add("is-on");
+        return row;
+      }),
+      r.other.length ? el("div", { class: "tt-note", text: `Other: ${r.other.map(([n, v]) => `${n} ${pct(v * 100)}`).join(", ")}` }) : null,
+      el("div", { class: "tt-note", text: "Click to select this year" }),
+    ].filter(Boolean), evt.clientX, evt.clientY);
+    paintKey(store.get());
+  }).on("pointerleave", () => {
+    hoverYear = null;
+    gHover.selectAll("*").remove();
+    hideTip();
+    paintKey(store.get());
+  }).on("click", evt => store.set({ year: nearest(evt) }));
+  svgNode.addEventListener("keydown", evt => {
+    const ys = years.map(d => d.year), i = ys.indexOf(store.get().year);
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, Home: -i, End: ys.length - 1 - i };
+    if (evt.key in moves) { evt.preventDefault(); store.set({ year: ys[Math.max(0, Math.min(ys.length - 1, i + moves[evt.key]))] }); }
+  });
+
+  function paintKey(state) {
+    const yr = hoverYear ?? state.year, r = byYear.get(yr);
+    keyYear.textContent = r.est ? `${yr} est.` : String(yr);
+    keyYear.classList.toggle("is-hover", hoverYear != null);
+    for (const c of chips) {
+      c.value.textContent = pct(r[c.k] * 100);
+      c.btn.setAttribute("aria-pressed", String(state.genre === c.k));
+    }
+  }
+  function paint(state, all = false, changed = null) {
+    if (!x) { paintKey(state); return; }
+    const yr = state.year, r = byYear.get(yr);
+    if (all || changed.has("year")) {
+      gSel.selectAll("line").data([yr]).join("line").attr("x1", x(yr)).attr("x2", x(yr)).attr("y1", -4).attr("y2", innerH)
+        .attr("stroke", COLORS.ink).attr("stroke-width", 2);
+      const label = r.est ? `${yr} est.` : String(yr);
+      const pill = gSel.selectAll("g.pill").data([yr]).join(enter => {
+        const g = enter.append("g").attr("class", "pill");
+        g.append("rect").attr("rx", 8).attr("height", 16).attr("y", -22).attr("fill", COLORS.ink);
+        g.append("text").attr("y", -14).attr("dy", "0.34em").attr("text-anchor", "middle").attr("fill", COLORS.paper).style("font-size", "11px").style("font-weight", 800);
+        return g;
+      });
+      const pw = label.length * 6.8 + 14;
+      const px = Math.max(pw / 2, Math.min(innerW - pw / 2, x(yr)));
+      pill.attr("transform", `translate(${px},0)`);
+      pill.select("text").text(label);
+      pill.select("rect").attr("x", -pw / 2).attr("width", pw);
+      gEst.select("text").attr("opacity", Math.abs(px - innerW) < pw + 50 ? 0 : 1);
+      svgNode.setAttribute("aria-label", `Genre shares stacked to 100%. Selected ${label}: ` + keys.map(k => `${k} ${pct(r[k] * 100)}`).join(", "));
+    }
+    gAreas.selectAll("path").attr("opacity", s => (!state.genre || state.genre === s.key ? 1 : 0.24));
+    gLabels.selectAll("text").attr("opacity", l => (!state.genre || state.genre === l.key ? 1 : 0.3));
+    paintKey(state);
+  }
+  return {
+    update: (s, c) => { if (c.has("year") || c.has("genre")) paint(s, false, c); },
+    resize: () => layout(),
+  };
+}
+
 // ── Genre small multiples (same scale, linked hover) ─────────────────────
 function multiples(data, store) {
   const host = document.getElementById("multiples");
@@ -623,165 +821,6 @@ function annualTable(data, store) {
     update(state, changed) {
       if (!changed.has("year")) return;
       for (const r of rows) r.style.background = +r.dataset.year === state.year ? COLORS.paper3 : "";
-    },
-  };
-}
-
-// ── Song dialog: pull a record from the crate ────────────────────────────
-export function createSongDialog(data, store) {
-  const dlg = document.getElementById("song-dialog");
-  const rec = document.getElementById("sd-record");
-  const strip = document.getElementById("sd-strip");
-  const $ = id => document.getElementById(id);
-  let list = [], idx = 0, source = "crate";
-
-  function render(entry) {
-    const song = entry.song;
-    const est = data.yearMap.get(entry.year).est;
-    $("sd-rank").replaceChildren(`No. ${entry.rank}`, el("small", { text: yearLabel(entry.year, est) }));
-    $("sd-title").textContent = entry.title;
-    $("sd-artist").textContent = entry.artist;
-    $("sd-genres").replaceChildren(...entry.genres.map(gn => el("span", { class: "g-chip" },
-      el("i", { style: `background:${GENRE_COLOR[genreBucket(gn)]}` }), gn)));
-
-    rec.replaceChildren();
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("transform", "translate(200,200)");
-    rec.append(g);
-    drawSongRecord(g, song, { size: "large", rank: entry.rank, year: entry.year, est });
-    $("sd-record-desc").textContent = song.segments
-      ? `Record for ${entry.title}: ${song.segments.length} lyric segments from the outer edge to the label. ` + songShares(song).map(d => `${d.f.label} ${pct(d.v, 0)}`).join(", ")
-      : `${entry.title}: ${statusText(song.status)}.`;
-    drawStrip(song);
-
-    const feel = $("sd-feel");
-    if (song.shares) {
-      const outside = d3.rollups(song.segments.filter(s => s.cat === "outside"), v => d3.sum(v, s => (s.end - s.start) * 100), s => s.astra)
-        .sort((a, b) => b[1] - a[1]);
-      feel.replaceChildren(...[
-        thinBar(song.shares),
-        el("ul", { class: "sd-feel-list" }, ...FEELINGS.map((f, i) => ({ f, v: song.shares[i] })).filter(d => d.v > 0).sort((a, b) => b.v - a.v).map(d =>
-          el("li", {}, el("i", { style: `background:${d.f.color}` }),
-            el("span", {}, d.f.label, d.f.key === "outside" && outside.length ? el("span", { class: "orig", text: ` · ${outside.map(([k, v]) => `${k} ${pct(v, 0)}`).join(", ")}` }) : null),
-            el("span", { class: "pct", text: pct(d.v) })))),
-        song.sarcasm > 0 ? el("p", { class: "fine", text: `Sarcasm is flagged in ${pct(song.sarcasm, 0)} of the lyric (dotted on the record, zigzag under the strip).` }) : null,
-      ].filter(Boolean));
-    } else {
-      feel.replaceChildren(el("p", { class: "fine", text: `${statusText(song.status)}. This record is shown with plain grooves and is left out of the year’s averages.` }));
-    }
-
-    const listen = $("sd-listen");
-    listen.replaceChildren(el("div", { class: "l-col" }, listenLink(entry)));
-    if (entry.spotify) {
-      const col = listen.firstChild;
-      const btn = el("button", { type: "button", class: "btn btn-line", style: "padding:6px 12px;font-size:.8rem" }, "Play a preview here");
-      btn.addEventListener("click", () => { btn.replaceWith(embedFrame(entry.spotify, entry.title)); });
-      col.append(btn);
-      const want = entry;
-      fetchArtwork(entry.spotify).then(a => {
-        if (!a || list[idx] !== want) return;
-        listen.prepend(el("figure", { class: "sd-art" },
-          el("img", { src: a.src, alt: `Cover art for ${entry.title} (Spotify)`, width: 92, height: 92 }),
-          el("figcaption", { text: "Matched recording" })));
-      });
-    }
-    const audio = $("sd-audio");
-    if (entry.audio) {
-      const A = entry.audio;
-      const rows = [["Valence", A.valence.toFixed(2)], ["Energy", A.energy.toFixed(2)], ["Danceability", A.danceability.toFixed(2)],
-        ["Acousticness", A.acousticness.toFixed(2)], ["Tempo", `${Math.round(A.tempo)} BPM`], ["Loudness", `${A.loudness.toFixed(1)} dB`]];
-      audio.replaceChildren(el("p", { class: "micro", style: "margin-top:14px", text: "Sound of the matched recording (ReccoBeats)" }),
-        el("div", { class: "audio-grid" }, ...rows.map(([k, v]) => el("div", {}, el("span", { text: k }), el("b", { text: v })))));
-    } else {
-      audio.replaceChildren(el("p", { class: "fine", text: "No matched audio features for this entry (audio coverage is dense only for 2021–2026)." }));
-    }
-    const others = song.appearances.filter(a => a.year !== entry.year);
-    $("sd-history").textContent = others.length ? `Also on the chart: ${others.map(a => `${yearLabel(a.year, data.yearMap.get(a.year).est)} (No. ${a.rank})`).join(", ")}` : "";
-    $("sd-prev").disabled = idx === 0;
-    $("sd-next").disabled = idx === list.length - 1;
-    const toCrate = $("sd-crate");
-    toCrate.hidden = source === "crate";
-    toCrate.textContent = `Open the ${yearLabel(entry.year, est)} crate`;
-  }
-
-  function thinBar(shares) {
-    const svg = document.createElementNS(SVGNS, "svg");
-    svg.setAttribute("viewBox", "0 0 300 10");
-    svg.setAttribute("aria-hidden", "true");
-    svg.style.width = "100%"; svg.style.height = "10px"; svg.style.display = "block";
-    let acc = 0;
-    shares.forEach((v, i) => {
-      if (v <= 0) return;
-      const w = (v / 100) * 300;
-      const r = document.createElementNS(SVGNS, "rect");
-      r.setAttribute("x", acc + 1); r.setAttribute("width", Math.max(0, w - 2)); r.setAttribute("height", 8); r.setAttribute("y", 1);
-      r.setAttribute("rx", 4); r.setAttribute("fill", FEELINGS[i].color);
-      svg.append(r);
-      acc += w;
-    });
-    return svg;
-  }
-
-  function drawStrip(song) {
-    strip.replaceChildren();
-    const W = 400, y0 = 22, h = 16;
-    const add = (tag, attrs, parent = strip) => {
-      const n = document.createElementNS(SVGNS, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-      parent.append(n);
-      return n;
-    };
-    if (!song.segments) {
-      add("rect", { x: 0, y: y0, width: W, height: h, fill: COLORS.grooveEmpty, rx: 3 });
-      return;
-    }
-    let lastLabelX = -99;
-    for (const s of song.segments) {
-      const x0 = s.start * W, w = (s.end - s.start) * W;
-      const r = add("rect", { x: x0 + 0.5, y: y0, width: Math.max(0.6, w - 1), height: h, fill: FEELING[s.cat].color });
-      r.addEventListener("pointermove", evt => showTip([
-        el("div", { class: "tt-head", text: `${s.label || "Segment"} · ${Math.round(s.start * 100)}–${Math.round(s.end * 100)}% of the lyric` }),
-        tipRow(FEELING[s.cat].color, FEELING[s.cat].label, s.astra !== FEELING[s.cat].label.toLowerCase() ? `labeled “${s.astra}”` : ""),
-        s.sarcasm ? el("div", { class: "tt-note", text: "Flagged as sarcastic" }) : null,
-      ].filter(Boolean), evt.clientX, evt.clientY));
-      r.addEventListener("pointerleave", hideTip);
-      if (s.label) {
-        // Every section start gets a tick; its name prints only where there is room.
-        add("line", { x1: x0 + 0.5, x2: x0 + 0.5, y1: y0 - 6, y2: y0 + h, stroke: COLORS.ink, "stroke-width": 1 });
-        if (x0 - lastLabelX > 30) {
-          const t = add("text", { x: x0 + 2, y: y0 - 9, class: "strip-label" });
-          t.textContent = s.label.replace("Pre-Chorus", "Pre").replace("Post-Chorus", "Post");
-          lastLabelX = x0;
-        }
-      }
-      if (s.sarcasm) add("path", { d: `M${x0},${y0 + h + 7} ${d3.range(Math.max(1, Math.floor(w / 6))).map(k => `l3,-3 l3,3`).join(" ")}`, fill: "none", stroke: COLORS.ink2, "stroke-width": 1.2 });
-    }
-  }
-
-  $("sd-crate").addEventListener("click", () => {
-    const entry = list[idx];
-    dlg.close();
-    store.set({ year: entry.year, emotion: null, genre: null });
-    // Land the crate just below the masthead and Track 01's sticky controls.
-    const panel = document.querySelector(".panel-crate");
-    const controls = document.querySelector("#heart .controls");
-    const offset = document.querySelector(".masthead").offsetHeight + (controls ? controls.offsetHeight : 0) + 10;
-    window.scrollTo({ top: panel.getBoundingClientRect().top + window.scrollY - offset, behavior: reducedMotion() ? "auto" : "smooth" });
-  });
-  $("sd-prev").addEventListener("click", () => { if (idx > 0) { idx -= 1; render(list[idx]); } });
-  $("sd-next").addEventListener("click", () => { if (idx < list.length - 1) { idx += 1; render(list[idx]); } });
-  dlg.addEventListener("close", hideTip);
-  dlg.addEventListener("click", evt => {
-    const r = dlg.getBoundingClientRect();
-    const outside = evt.clientX < r.left || evt.clientX > r.right || evt.clientY < r.top || evt.clientY > r.bottom;
-    if (evt.target === dlg && outside) dlg.close();
-  });
-
-  return {
-    open(entry, entries, opts = {}) {
-      list = entries; idx = Math.max(0, entries.indexOf(entry)); source = opts.source || "crate";
-      render(entry);
-      if (!dlg.open) dlg.showModal();
     },
   };
 }

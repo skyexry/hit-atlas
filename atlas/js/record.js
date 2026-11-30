@@ -1,5 +1,5 @@
 // Record glyphs: a song's lyric as one spiral groove, and the 68-groove chart record.
-import { FEELINGS, FEELING, COLORS } from "./core.js";
+import { FEELINGS, FEELING, COLORS, reducedMotion } from "./core.js";
 
 const TAU = Math.PI * 2;
 const NS = "http://www.w3.org/2000/svg";
@@ -58,7 +58,7 @@ function node(tag, attrs, parent) {
   return n;
 }
 
-const SIZES = {
+export const SIZES = {
   // r: disc radius, out/in: groove band, turns, w: groove width, label: label radius
   small: { r: 48, out: 44.5, in: 21.5, turns: 5, w: 3.5, label: 18 },
   legend: { r: 48, out: 44.5, in: 21.5, turns: 5, w: 3.5, label: 18 },
@@ -82,12 +82,12 @@ export function drawSongRecord(g, song, { size = "small", rank = null, focus = n
     if (size === "large") {
       const marks = node("g", { class: "marks" }, g);
       for (const seg of song.segments) {
-        if (seg.sarcasm) node("path", { d: spiralPath(sp, seg.start, seg.end), fill: "none", stroke: COLORS.paper, "stroke-width": 2.6, "stroke-dasharray": "1.2 5", "stroke-linecap": "round" }, marks);
-        if (seg.label || seg.i === 0) {
+        if (seg.sarcasm) node("path", { d: spiralPath(sp, seg.start, seg.end), fill: "none", stroke: COLORS.mark, "stroke-width": 2.6, "stroke-dasharray": "1.2 5", "stroke-linecap": "round" }, marks);
+        if (seg.labelStart || seg.i === 0) {
           const p = spiralPoint(sp, seg.start);
           const nx = -Math.sin(p.angle), ny = Math.cos(p.angle);
           const h = S.w * 0.9;
-          node("line", { x1: p.x - nx * h, y1: p.y - ny * h, x2: p.x + nx * h, y2: p.y + ny * h, stroke: COLORS.paper, "stroke-width": 2.2 }, marks);
+          node("line", { x1: p.x - nx * h, y1: p.y - ny * h, x2: p.x + nx * h, y2: p.y + ny * h, stroke: COLORS.mark, "stroke-width": 2.2 }, marks);
         }
       }
     }
@@ -122,19 +122,37 @@ export function drawSongRecord(g, song, { size = "small", rank = null, focus = n
 // against the same 12 o'clock baseline in every groove.
 const ARC_ORDER = [0, 2, 4, 5, 3, 1];
 
-export function createHeroRecord(svg, years) {
+// grooves: "equal-width" (the default) gives every year the same groove width, so a share's ink
+// grows with the groove's radius: the 1959 groove at the edge is about 2.6 times as long as the
+// 2026 groove by the label. "equal-area" gives every year the same area of vinyl instead, so the
+// same share always gets the same ink; grooves thin toward the edge and widen toward the label.
+export function createHeroRecord(svg, years, { grooves = "equal-width" } = {}) {
   const cx = 320, cy = 320, R = 300, rData = 291, rLabel = 104;
-  const w = (rData - rLabel - 6) / years.length;
+  const N = years.length;
+  const w = (rData - rLabel - 6) / N; // mean groove width
+  const rEnd = rData - w * N; // inner edge of the last groove
+  const equalArea = grooves === "equal-area";
+  // Groove k's outer edge, counting from the rim, and the (fractional) groove index at radius r.
+  const bound = k => (equalArea ? Math.sqrt(rData ** 2 - k * (rData ** 2 - rEnd ** 2) / N) : rData - k * w);
+  const indexAt = r => (equalArea ? (rData ** 2 - r * r) * N / (rData ** 2 - rEnd ** 2) : (rData - r) / w);
+  const ringRadius = i => (bound(i) + bound(i + 1)) / 2;
+  const GAP = 0.75 / w; // the hairline between grooves, as a share of a groove
+  const geom = [];
   svg.replaceChildren();
   const root = node("g", { transform: `translate(${cx},${cy})` }, svg);
-  node("circle", { r: R, fill: COLORS.vinyl, class: "rim" }, root);
-  node("circle", { r: R - 4, fill: "none", stroke: COLORS.vinyl2, "stroke-width": 3 }, root);
+  // Everything on the platter turns together; the tonearm and hover ring stay put.
+  const platter = node("g", { class: "platter" }, root);
+  node("circle", { r: R, fill: COLORS.vinyl, class: "rim" }, platter);
+  node("circle", { r: R - 4, fill: "none", stroke: COLORS.vinyl2, "stroke-width": 3 }, platter);
 
   const arc = d3.arc();
-  const rings = node("g", { class: "rings" }, root);
+  const rings = node("g", { class: "rings" }, platter);
   const arcs = [];
   years.forEach((y, i) => {
-    const outer = rData - i * w, inner = outer - w + 0.75;
+    const outer = bound(i);
+    // With equal areas the hairline takes the same share of every groove's area, so it favours neither end.
+    const inner = equalArea ? Math.sqrt(outer ** 2 - (1 - GAP) * (outer ** 2 - bound(i + 1) ** 2)) : outer - w + 0.75;
+    geom.push({ outer, inner });
     let a = 0;
     for (const k of ARC_ORDER) {
       const share = y.shares[k] / 100;
@@ -147,15 +165,15 @@ export function createHeroRecord(svg, years) {
       arcs.push({ path, i, key: FEELINGS[k].key, est: y.est });
       a = a1;
     }
-    if (y.est) node("circle", { r: (outer + inner) / 2, fill: "none", stroke: COLORS.paper, "stroke-width": 0.8, "stroke-dasharray": "2 3", opacity: 0.8 }, rings);
+    if (y.est) node("circle", { r: (outer + inner) / 2, fill: "none", stroke: COLORS.mark, "stroke-width": 0.8, "stroke-dasharray": "2 3", opacity: 0.8 }, rings);
   });
-  const hover = node("circle", { fill: "none", stroke: COLORS.paper, "stroke-width": 1.4, opacity: 0, class: "hover-ring" }, root);
+  const hover = node("circle", { fill: "none", stroke: COLORS.mark, "stroke-width": 1.4, opacity: 0, class: "hover-ring" }, root);
 
   // Label
-  node("circle", { r: rLabel - 8, fill: COLORS.label }, root);
-  node("circle", { r: rLabel - 14, fill: "none", stroke: "#d8cbb0", "stroke-width": 1 }, root);
-  node("circle", { r: 5, fill: COLORS.vinyl }, root);
-  const lt = (y, text, cls) => { const t = node("text", { y, "text-anchor": "middle", class: cls }, root); t.textContent = text; };
+  node("circle", { r: rLabel - 8, fill: COLORS.label, class: "hero-label" }, platter);
+  node("circle", { r: rLabel - 14, fill: "none", stroke: "#d8cbb0", "stroke-width": 1 }, platter);
+  node("circle", { r: 5, fill: COLORS.vinyl, class: "spindle" }, platter);
+  const lt = (y, text, cls) => { const t = node("text", { y, "text-anchor": "middle", class: cls }, platter); t.textContent = text; };
   lt(-44, "HIT ATLAS", "hl-brand");
   lt(-26, "BILLBOARD YEAR-END HOT 100", "hl-small");
   lt(30, `${years[0].year} · outer edge`, "hl-small");
@@ -166,11 +184,11 @@ export function createHeroRecord(svg, years) {
   const P = { x: 286, y: -286 }, L = 340, d = Math.hypot(P.x, P.y);
   const arm = node("g", { class: "tonearm" }, root);
   node("circle", { cx: P.x, cy: P.y, r: 22, fill: "#2b2722" }, arm);
-  node("circle", { cx: P.x, cy: P.y, r: 13, fill: "#d9d0c0", stroke: COLORS.ink, "stroke-width": 1.5 }, arm);
-  const shaftBack = node("line", { stroke: COLORS.ink, "stroke-width": 6, "stroke-linecap": "round" }, arm);
+  node("circle", { cx: P.x, cy: P.y, r: 13, fill: "#d9d0c0", stroke: COLORS.labelInk, "stroke-width": 1.5 }, arm);
+  const shaftBack = node("line", { stroke: COLORS.labelInk, "stroke-width": 6, "stroke-linecap": "round" }, arm);
   const shaft = node("line", { stroke: "#d9d0c0", "stroke-width": 3, "stroke-linecap": "round" }, arm);
-  const head = node("rect", { width: 26, height: 12, x: -20, y: -6, rx: 2, fill: "#d9d0c0", stroke: COLORS.ink, "stroke-width": 1.5 }, arm);
-  const tipDot = node("circle", { r: 2.4, fill: COLORS.paper }, arm);
+  const head = node("rect", { width: 26, height: 12, x: -20, y: -6, rx: 2, fill: "#d9d0c0", stroke: COLORS.labelInk, "stroke-width": 1.5 }, arm);
+  const tipDot = node("circle", { r: 2.4, fill: COLORS.mark }, arm);
 
   function tipFor(r) {
     const cos = Math.min(1, Math.max(-1, (d * d + L * L - r * r) / (2 * d * L)));
@@ -179,7 +197,18 @@ export function createHeroRecord(svg, years) {
     const cands = [th, -th].map(t => ({ x: P.x + L * (ux * Math.cos(t) - uy * Math.sin(t)), y: P.y + L * (ux * Math.sin(t) + uy * Math.cos(t)) }));
     return cands[0].x > cands[1].x ? cands[0] : cands[1];
   }
-  let needleR = rData - w / 2, raf = null;
+  let needleR = ringRadius(0), raf = null;
+  // Platter angle. A step's needle move turns the record whole turns, so it always comes to rest
+  // with the shared 12 o'clock baseline at the top; inward turns clockwise, outward rewinds.
+  let angle = 0, animating = false, playing = false, playRaf = null, lastT = 0;
+  const TURN_MS = 9000; // one slow turn while a featured song plays
+  const setAngle = a => { angle = a; platter.setAttribute("transform", `rotate(${(a % 360).toFixed(2)})`); };
+  function playLoop(t) {
+    if (!playing) return;
+    if (!animating && lastT) setAngle(angle + ((t - lastT) / TURN_MS) * 360);
+    lastT = t;
+    playRaf = requestAnimationFrame(playLoop);
+  }
   function placeArm(r) {
     const t = tipFor(r);
     shaftBack.setAttribute("x1", P.x); shaftBack.setAttribute("y1", P.y); shaftBack.setAttribute("x2", t.x); shaftBack.setAttribute("y2", t.y);
@@ -190,39 +219,69 @@ export function createHeroRecord(svg, years) {
   }
   placeArm(needleR);
 
-  const ringRadius = i => rData - i * w - w / 2;
   return {
     yearAt(px, py) {
       const r = Math.hypot(px - cx, py - cy);
-      if (r > rData || r < rData - w * years.length) return -1;
-      return Math.min(years.length - 1, Math.max(0, Math.floor((rData - r) / w)));
+      if (r > rData || r < rEnd) return -1;
+      return Math.min(N - 1, Math.max(0, Math.floor(indexAt(r))));
     },
-    moveNeedle(i, animate = true) {
+    // turn: spin the platter with the needle (story steps). Hover and keys move the needle alone.
+    moveNeedle(i, animate = true, turn = false) {
       const target = ringRadius(i);
       cancelAnimationFrame(raf);
-      if (!animate) { needleR = target; placeArm(target); return; }
-      const from = needleR, t0 = performance.now(), dur = 650;
+      if (!animate) { needleR = target; placeArm(target); animating = false; return; }
+      const from = needleR, t0 = performance.now();
+      const moved = i - (indexAt(from) - 0.5); // grooves to travel; positive = inward
+      const turns = turn && Math.abs(moved) > 0.5 ? Math.max(1, Math.round(Math.abs(moved) / 12)) : 0;
+      const a0 = angle, a1 = turns ? Math.round(a0 / 360) * 360 + Math.sign(moved) * turns * 360 : a0;
+      const dur = turns ? Math.min(1700, 750 + Math.abs(moved) * 22) : 650;
+      animating = true;
       const step = now => {
         const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
         needleR = from + (target - from) * e;
         placeArm(needleR);
+        if (turns) setAngle(a0 + (a1 - a0) * e);
         if (k < 1) raf = requestAnimationFrame(step);
+        else { animating = false; lastT = 0; }
       };
       raf = requestAnimationFrame(step);
     },
+    // A slow turn while a featured recording plays; never under reduced motion.
+    setPlaying(on) {
+      const next = !!on && !reducedMotion();
+      if (next === playing) return;
+      playing = next;
+      cancelAnimationFrame(playRaf);
+      lastT = 0;
+      if (playing) playRaf = requestAnimationFrame(playLoop);
+    },
+    angle: () => angle,
     hoverRing(i) {
       if (i < 0) { hover.setAttribute("opacity", 0); return; }
       hover.setAttribute("r", ringRadius(i));
-      hover.setAttribute("stroke-width", Math.max(1.2, w));
+      hover.setAttribute("stroke-width", Math.max(1.2, bound(i) - bound(i + 1)));
       hover.setAttribute("opacity", 0.55);
     },
-    emphasize({ keys = null, from = null, to = null } = {}) {
+    // Groove i's painted band (outer and inner radius) and its area: a share s covers s × area.
+    groove: i => ({ ...geom[i], width: bound(i) - bound(i + 1), area: Math.PI * (geom[i].outer ** 2 - geom[i].inner ** 2) }),
+    // list: highlight these years only, instead of the from–to range.
+    // rest: opacity of the highlighted feelings in the other years.
+    emphasize({ keys = null, from = null, to = null, list = null, rest = 0.42 } = {}) {
       for (const a of arcs) {
         const y = years[a.i].year;
-        const inRange = from == null || (y >= from && y <= to);
+        const inRange = list ? list.includes(y) : from == null || (y >= from && y <= to);
         const inKey = !keys || keys.includes(a.key);
-        a.path.setAttribute("opacity", inKey && inRange ? 1 : inKey ? 0.42 : inRange ? 0.2 : 0.12);
+        a.path.setAttribute("opacity", inKey && inRange ? 1 : inKey ? rest : inRange ? 0.2 : 0.12);
       }
     },
   };
+}
+
+// The large record's groove and the lyric position where each full turn begins and ends.
+export function largeGroove() {
+  const S = SIZES.large;
+  const sp = spiral(S.out, S.in, S.turns);
+  const per = sp.n / S.turns;
+  const bounds = Array.from({ length: S.turns + 1 }, (_, i) => sp.pts[Math.round(i * per) * 3 + 2] / sp.total);
+  return { sp, turns: S.turns, bounds, width: S.w };
 }

@@ -7,7 +7,7 @@ const INDEX_URL = "../billboard-year-end/data/lyric_term_index.json";
 const LOVE = "love";
 
 // One racial slur appears in the annual top words. It is masked on screen and counted in the data.
-const shown = term => (/^nigg/i.test(term) ? `${term[0]}${"*".repeat(term.length - 1)}` : term);
+export const shown = term => (/^nigg/i.test(term) ? `${term[0]}${"*".repeat(term.length - 1)}` : term);
 const quote = term => `“${shown(term)}”`;
 const normalize = q => q.normalize("NFKC").toLowerCase().replace(/[’‘`]/g, "'").trim();
 // Small deterministic jitter so the swarm settles the same way on every load.
@@ -192,7 +192,7 @@ export function initWords(data, store, dialog) {
       const label = shown(n.term), size = Math.max(9, Math.min(15, n.rr * 0.5));
       return label.length * size * 0.56 <= n.rr * 2 - 4 ? label : "";
     }).style("font-size", n => `${Math.max(9, Math.min(15, n.rr * 0.5))}px`)
-      .attr("fill", n => (isSel(n) ? COLORS.ink : COLORS.paper));
+      .attr("fill", n => (isSel(n) ? COLORS.ink : COLORS.mark));
     g.attr("tabindex", 0).attr("role", "button")
       .attr("aria-label", n => `${shown(n.term)}: ${n.songs} of ${lex(yr).n} songs, ${n.rate.toFixed(2)} uses per 1,000 words, rank ${n.rank}`)
       .on("click", (evt, n) => { stop(); store.set({ word: n.term }); })
@@ -262,7 +262,7 @@ export function initWords(data, store, dialog) {
         .text(d => (p.key === "share" ? `${Math.round(d * 100)}%` : d));
       const line = d3.line().x(d => tx(d.year)).y(d => y(d[p.key]));
       if (p.key === "rate" && loveSeries) {
-        g.append("path").attr("d", line(loveSeries.filter(d => !d.est))).attr("fill", "none").attr("stroke", "#c9bfae").attr("stroke-width", 1.5);
+        g.append("path").attr("d", line(loveSeries.filter(d => !d.est))).attr("fill", "none").attr("stroke", COLORS.loveRef).attr("stroke-width", 1.5);
         const lastL = loveSeries.filter(d => !d.est).at(-1);
         g.append("text").attr("class", "tr-ref").attr("x", tx(lastL.year) + 4).attr("y", y(lastL.rate)).attr("dy", "0.32em").text(shown(LOVE));
       }

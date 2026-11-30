@@ -74,6 +74,36 @@ def close(a, b, tolerance, what):
         raise ValueError(f"{what}: {a} != {b}")
 
 
+def keyword_views():
+    """Per period (chart year, or the pooled published charts) and genre: the top terms by
+    frequency and by TF-IDF from lyric_keywords_1959-2026.csv, with eligible-song counts."""
+    periods = defaultdict(lambda: defaultdict(lambda: {"n": None, "freq": [], "tfidf": []}))
+    for row in read("lyric_keywords_1959-2026"):
+        if row["genre"] == "All genres":
+            continue
+        group = periods[row["period"]][row["genre"]]
+        n = int(row["eligible_songs"])
+        if group["n"] not in (None, n):
+            raise ValueError(f"Eligible songs differ within {row['period']} {row['genre']}")
+        group["n"] = n
+        term = [row["term"], int(row["songs_with_term"]), int(row["occurrences"]),
+                round(float(row["mean_per_1000_words"]) * 1000)]
+        if row["frequency_rank"]:
+            group["freq"].append((int(row["frequency_rank"]), term))
+        if row["tfidf_rank"]:
+            group["tfidf"].append((int(row["tfidf_rank"]), term + [round(float(row["tfidf"]) * 1e6)]))
+    out = {}
+    for period, genres in periods.items():
+        out[period] = {}
+        for genre, g in genres.items():
+            out[period][genre] = {
+                "n": g["n"],
+                "freq": [t for _, t in sorted(g["freq"])],
+                "tfidf": [t for _, t in sorted(g["tfidf"])],
+            }
+    return out
+
+
 def main():
     entries = read("chart_entries")
     songs_table = {row["song_id"]: row for row in read("songs")}
@@ -134,7 +164,7 @@ def main():
             record["st"] = status[sid]["lyrics_status"]
             songs_out.append(record)
             continue
-        codes, ends, marks, sarcasm = [], [], [], []
+        codes, ends, marks, sarcasm, secondary, rationale = [], [], [], [], [], []
         derived = Counter()
         previous = 0.0
         for i, row in enumerate(rows):
@@ -151,14 +181,25 @@ def main():
             derived[expected] += end - start
             codes.append(code)
             ends.append(round(end * 10))
-            if row["section_marker"]:
-                label = clean_label(row["section_marker"])
+            # Section labels come from markers in the source transcript. A chunk that continues a
+            # marked section keeps its label with a trailing 0 ("continues").
+            source_label = row["section_marker"] or row["section_label"]
+            if source_label:
+                label = clean_label(source_label)
                 if label not in label_index:
                     label_index[label] = len(labels)
                     labels.append(label)
-                marks.append([i, label_index[label]])
+                marks.append([i, label_index[label]] + ([] if row["section_marker"] else [0]))
             if row["sarcasm"] == "yes":
                 sarcasm.append(i)
+            # Astra's other labels for the segment, in its own order, as one-character codes.
+            others = [lab for lab in row["astra_labels"].split("|") if lab and lab != row["astra_primary_emotion"]]
+            unknown = [lab for lab in others if lab not in ASTRA]
+            if unknown:
+                raise ValueError(f"Unknown Astra label {unknown} for {sid}")
+            secondary.append("".join(ASTRA[lab] for lab in others))
+            if row["rationale"]:
+                rationale.append([i, row["rationale"]])
         close(previous, 100.0, 1e-6, f"{sid} segment total")
         published = summary[sid]
         for key in SHARES:
@@ -172,6 +213,10 @@ def main():
             record["m"] = marks
         if sarcasm:
             record["z"] = sarcasm
+        if any(secondary):
+            record["k"] = "|".join(secondary)
+        if rationale:
+            record["r"] = rationale
         songs_out.append(record)
 
     years_out, entries_out = [], defaultdict(list)
@@ -288,6 +333,11 @@ def main():
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    keywords = keyword_views()
+    (OUT.parent / "keywords.json").write_text(
+        json.dumps({"fields": {"freq": ["term", "songs", "occurrences", "rate_x1000"],
+                               "tfidf": ["term", "songs", "occurrences", "rate_x1000", "tfidf_x1e6"]},
+                    "periods": keywords}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     old = OUT.parent / "heart.json"  # earlier name of this file
     if old.exists():
         old.unlink()
