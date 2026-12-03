@@ -406,7 +406,15 @@ export function createSongDialog(data, store) {
 
     renderListen(entry);
     renderAudio(entry);
-    const others = song.appearances.filter(a => a.year !== entry.year);
+    // Both chart credits identify the same HUNTR/X recording; retain each year's own status.
+    const goldenIds = ["S_56c613d46f1c8488", "S_466ca4212f2682e0"];
+    const related = goldenIds.includes(song.id)
+      ? data.songs.find(other => other.id !== song.id && goldenIds.includes(other.id))
+      : null;
+    if (related) {
+      feel.append(externalLink("https://music.apple.com/us/song/1867308470", "Read Golden’s lyrics on Apple Music", "opens in a new tab"));
+    }
+    const others = [...song.appearances, ...(related?.appearances || [])].filter(a => a.year !== entry.year);
     $("sd-history").textContent = others.length ? `Also on the chart: ${others.map(a => `${yearLabel(a.year, data.yearMap.get(a.year).est)} (No. ${a.rank})`).join(", ")}` : "";
     $("sd-prev").disabled = idx === 0;
     $("sd-next").disabled = idx === list.length - 1;
