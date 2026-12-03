@@ -10,6 +10,26 @@ The 2025 and 2026 entries for Golden share ISRC QZ8BZ2513510, Spotify track 5Cp7
 
 The public dialog loads segment metadata. It displays text only when a local lyric fixture aligns to segment positions. Public segment metadata alone is insufficient to recover a transcript. Two 2024 rows, Lovin on Me and Million Dollar Baby, have 14 and 9 pilot-reused annotation segments respectively despite unavailable extension transcripts.
 
+## 2024 pilot transcript provenance
+
+The two pilot annotations use the [Melo 2024 CSV at the audited revision](https://github.com/tmelo-uea/billboard-hot100-lyrics/blob/fd81d096e96f5d8c62cb18440f92540b614a876c/billboard-year-end-2024-lyrics.csv). The rank, title and artist match for both entries. Reading the CSV with its original line breaks and running `song_locations` in [score_lyric_sections.py](../scripts/score_lyric_sections.py) reproduces every section number, chunk number, section label, marker, and start and end percentage in both the [pilot table](../data/emotion/top10_2021-2025_segments.csv) and the [full segment table](../data/emotion/segment_emotions.csv).
+
+| 2024 entry | Pilot boundaries reproduced | Matched audio recording in Hit Atlas | Independent transcript check |
+| --- | ---: | --- | --- |
+| No. 5 · Jack Harlow, “Lovin on Me” · `S_d527a60305d60d9c` | 14 of 14 | [Explicit single, 2:18](https://open.spotify.com/track/00IamJEng3dtyn2tCMpWj6), ISRC `USAT22311371` | LRCLIB record [4634459](https://lrclib.net/api/get/4634459) produces 11 segments with different boundaries. |
+| No. 8 · Tommy Richman, “Million Dollar Baby” · `S_425ecd704b6617c4` | 9 of 9 | [Standard single, 2:35](https://open.spotify.com/track/1f2a19aOJiVONnxjRxkucq), ISRC `QM24S2402528`. The [artist's release](https://tommyrichman.bandcamp.com/album/million-dollar-baby) also lists a separate VHS mix. | LRCLIB record [9089046](https://lrclib.net/api/get/9089046) produces 11 segments with different boundaries. |
+
+The Melo CSV contains rank, title, artist and text, with no edition or recording ID. The position match identifies the input that Astra annotated. Verification that the entire text corresponds to the matched audio edition still requires a recording-linked transcript. Keep the existing model annotations and Skye Emotion Scores as pilot evidence. A different transcript needs its own alignment check before it can be shown against these positions. The core lyrics statuses remain `unverified` and `missing`, respectively.
+
+## Recording and classification follow-up
+
+- **Without You / Never Forget You** (`S_8a4446f0b426faee`). The U.S. chart entry represents one two-track Columbia release. Keep it as one chart entry and treat it as compound in the next data revision. The release evidence identifies both tracks separately. Use the album tracks only as separate reference recordings, with the original single edition checked before attaching either transcript. [Catalog and label scans](https://www.mariahcareynetwork.com/music/singles/withoutyou.html) · [Columbia release listing](https://www.allmusic.com/album/release/without-you-mr0000144450) · [Columbia album track list](https://music.apple.com/us/album/music-box/1706160663).
+- **Miami Vice Theme** (`S_8d4329f104010da7`). Jan Hammer identifies the original MCA Hot 100 single as an instrumental. This supports changing its current `missing` status to `instrumental` in the next data revision. [Artist biography](https://janhammer.com/biography).
+- **Be My Baby** (`S_9fc6ab82415c5a7c`). The Library of Congress identifies the Ronettes' 1963 chart recording as Philles 116. The instrumental on the reverse is a separate track. The recording is identified, with transcript alignment and redistribution permission pending. [National Recording Registry](https://blogs.loc.gov/now-see-hear/2023/08/be-my-baby-at-60/).
+- **I Will Remember You** (`S_3733c9880d020a17`). The artist's discography identifies a 1999 live recording on `Mirrorball` as a candidate. Confirm it against the charted single and use a version-specific transcript before changing the status. [Artist discography](https://www.sarahmclachlan.com/discography/mirrorball/).
+
+The audit CSV retains its original classifications as a snapshot. The remaining candidate matches and instrumental proposals require recording-level review. Full-text publication for the rights-pending recordings, including Golden, requires an affirmative redistribution grant.
+
 ## Validation
 
 - Joined 6,451 distinct song IDs across songs, metrics, emotion status and atlas song data. Checked all 6,801 chart year/rank/song links against the decoded atlas export, including both entries at rank 100 in 1969.
