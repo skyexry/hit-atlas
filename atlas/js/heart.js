@@ -10,20 +10,24 @@ const FIVE = ["love", "joy", "sadness", "anger", "outside"];
 const dur = () => (reducedMotion() ? 0 : 550);
 
 export function initHeart(data, store, facts, dialog) {
-  // The chapter's one finding, from the data.
   document.getElementById("heart-dek").textContent =
-    `Love filled the most lyric text on every Year-End chart from ${facts.run1.from} through ${facts.run1.to}, and joy on every chart from ${facts.run2.from} through ${facts.run2.to}. ` +
-    `Since ${facts.era3[0].year}, no feeling has led by more than ${facts.era3MaxMargin.toFixed(1)} points.`;
+    "Follow one feeling across the years, then pick a year to see the songs behind it.";
+  const records = crate(data, store, dialog);
+  const shares = feelings(data, store);
   const views = [
     controls(data, store),
     lineChart(data, store, facts),
-    crate(data, store, dialog),
-    feelings(data, store),
+    records,
+    shares,
     genrePie(data, store),
     genreViews(data, store),
     annualTable(data, store),
   ];
   store.subscribe((state, changed) => views.forEach(v => v.update(state, changed)));
+  const crateDetails = document.getElementById("crate-disclosure");
+  crateDetails.addEventListener("toggle", () => {
+    if (crateDetails.open) views.forEach(v => v.resize?.(store.get()));
+  });
   let raf = null, lastWidth = 0;
   new ResizeObserver(([entry]) => {
     const w = Math.round(entry.contentRect.width);
@@ -32,6 +36,14 @@ export function initHeart(data, store, facts, dialog) {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => views.forEach(v => v.resize && v.resize(store.get())));
   }).observe(document.getElementById("heart"));
+  for (const [host, view] of [["crate", records], ["feel-bar", shares]]) {
+    let width = 0;
+    new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0 && next !== width) view.resize(store.get());
+      width = next;
+    }).observe(document.getElementById(host));
+  }
 }
 
 const songShares = song => (song.shares
@@ -118,7 +130,7 @@ function lineChart(data, store, facts) {
 
   svgNode.setAttribute("tabindex", "0");
   const desc = document.getElementById("lines-desc");
-  desc.textContent = `Line chart of lyric feeling shares from ${years[0].year} to ${years.at(-1).year}. Love led every year from ${facts.run1.from} to ${facts.run1.to}; joy led from ${facts.run2.from} to ${facts.run2.to}, peaking at ${pct(facts.joyPeak.shares[at("joy")])} in ${facts.joyPeak.year}; since ${facts.era3[0].year} the lead has stayed within ${facts.era3MaxMargin.toFixed(1)} points. Use the left and right arrow keys to change the selected year. All values are in the table view below.`;
+  desc.textContent = `Line chart of lyric feeling shares from ${years[0].year} to ${years.at(-1).year}. Love led every year from ${facts.run1.from} to ${facts.run1.to}; joy led from ${facts.run2.from} to ${facts.run2.to}, peaking at ${pct(facts.joyPeak.shares[at("joy")])} in ${facts.joyPeak.year}; in ${facts.era3[0].year}–${facts.era3.at(-1).year} the lead stayed within ${facts.era3MaxMargin.toFixed(1)} points. Use the left and right arrow keys to change the selected year. All values are in the table view below.`;
 
   function layout() {
     const W = svgNode.parentNode.clientWidth;
@@ -234,6 +246,14 @@ function lineChart(data, store, facts) {
       el("div", { class: "tt-note", text: `${d.annotated} of ${d.songs} songs annotated · click to open` }),
     ], evt.clientX, evt.clientY);
   }
+  function openCrate() {
+    const details = document.getElementById("crate-disclosure");
+    details.open = true;
+    const summary = document.getElementById("crate-summary");
+    summary.focus({ preventScroll: true });
+    details.scrollIntoView({ block: "start", behavior: reducedMotion() ? "instant" : "smooth" });
+    hideTip();
+  }
   let dragging = false;
   overlay.on("pointermove", evt => {
     const yr = nearestYear(evt);
@@ -241,8 +261,10 @@ function lineChart(data, store, facts) {
     showCursor(yr, evt);
   }).on("pointerleave", () => { gCursor.selectAll("*").remove(); hideTip(); })
     .on("pointerdown", evt => { dragging = true; overlay.node().setPointerCapture?.(evt.pointerId); store.set({ year: nearestYear(evt) }); })
-    .on("pointerup pointercancel", () => { dragging = false; });
+    .on("pointerup pointercancel", () => { dragging = false; })
+    .on("click", openCrate);
   svgNode.addEventListener("keydown", evt => {
+    if (evt.key === "Enter") { evt.preventDefault(); openCrate(); return; }
     const ys = years.map(d => d.year), i = ys.indexOf(store.get().year);
     const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, Home: -i, End: ys.length - 1 - i };
     if (evt.key in moves) { evt.preventDefault(); const j = Math.max(0, Math.min(ys.length - 1, i + moves[evt.key])); store.set({ year: ys[j] }); }
@@ -362,8 +384,9 @@ function crate(data, store, dialog) {
     const counts = d3.rollup(entries.filter(e => e.song.shares), v => v.length, e => e.song.main);
     const annotated = entries.filter(e => e.song.shares).length;
     sub.replaceChildren(
-      `${entries.length} entries${entries.length > 100 ? " (two tied at No. 100)" : ""} · ${annotated} with annotated lyrics · main feeling: `,
+      `${entries.length} entries${entries.length > 100 ? " (two tied at No. 100)" : ""} · ${annotated} with annotated lyrics. Songs by main feeling: `,
       ...mainOrder.filter(k => counts.get(k)).flatMap((k, i) => [i ? ", " : "", el("b", { text: String(counts.get(k)) }), ` ${FEELING[k].label.toLowerCase()}`]));
+    document.getElementById("crate-summary").textContent = `Browse the ${yearLabel(state.year, year.est)} records`;
     bigYear.replaceChildren(String(state.year), year.est ? el("small", { text: "estimate · through Nov 28" }) : el("small", { text: "Year-End Hot 100" }));
   }
 

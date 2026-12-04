@@ -72,37 +72,21 @@ export function initOpening(data, { onPickYear, dialog }) {
 
   setText("era1-range", `${f.run1.from}–${f.run1.to}`);
   setText("era1-text", [
-    "Love led every one of the ", b(`${f.run1.years.length} charts`), ` from ${f.run1.from} through ${f.run1.to}. It filled `,
-    b(pct(f.run1Love)), " of lyric text on average and stayed about ", b(`${fmt1(f.run1Margin)} points`), " ahead of the next feeling.",
+    "Love took up more lyric space than any other main feeling for ", b(`${f.run1.years.length} years in a row`), ".",
   ]);
   setText("era2-range", `${f.run2.from}–${f.run2.to}`);
-  const partyRock = (data.entries.get(f.joyPeak.year) || []).find(e => e.title === "Party Rock Anthem");
   setText("era2-text", [
-    "From ", b(String(f.run2.from)), ", joy led ", b(`${f.run2.years.length} charts in a row`), ", the era of club, party and swagger hits. It peaked at ",
-    b(pct(f.joyPeak.shares[L.joy.index])), ` in ${f.joyPeak.year}`,
-    partyRock ? `, the year “Party Rock Anthem” finished No. ${partyRock.rank}.` : ".",
+    "Joy led for the next ", b(`${f.run2.years.length} years`), `, peaking in ${f.joyPeak.year}.`,
   ]);
   setText("era3-range", `${f.era3[0].year}–${f.era3.at(-1).year}`);
   setText("era3-text", [
-    "Since ", b(String(f.era3[0].year)), ", the top feeling has never led by more than ", b(`${fmt1(f.era3MaxMargin)} points`),
-    `, and the lead changed hands ${f.era3Switches} times. Sadness and anger together rose to `, b(pct(f.sadAnger3)),
-    ` of lyric text, up from ${pct(f.sadAnger2)} in the joy era.`,
+    "Across these published charts, the top two main feelings were always within ",
+    b(`${fmt1(f.era3MaxMargin)} percentage points`), " of each other.",
   ]);
-  // Country's place in the estimate and how sad its songs are compared with the rest.
-  const estEntries = (data.entries.get(f.est.year) || []).filter(e => e.song.shares);
-  const isCountry = e => e.genres.includes("Country");
-  const sadMean = list => mean(list.map(e => e.song.shares[L.sadness.index]));
-  const countryRank = [...f.est.genres].sort((a, c) => c[1] - a[1]).findIndex(([g]) => g === "Country");
-  const ordinal = ["largest", "second-largest", "third-largest", "fourth-largest"][countryRank] || null;
-  const countrySongs = estEntries.filter(isCountry), restSongs = estEntries.filter(e => !isCountry(e));
   setText("era4-text", [
-    `In the ${f.est.year} estimate, love leads again with `, b(pct(f.est.shares[L.love.index])),
-    ", but sadness rises to ", b(pct(f.est.shares[L.sadness.index])),
+    `In the ${f.est.year} estimate, love leads at `, b(pct(f.est.shares[L.love.index])),
+    `. Sadness reaches ${pct(f.est.shares[L.sadness.index])}`,
     f.sadderBefore ? `, its highest share since ${f.sadderBefore.year}.` : ".",
-    ...(ordinal && countrySongs.length && restSongs.length ? [
-      ` Country, now the ${ordinal} genre at ${pct(f.est.genres.get("Country") * 100)} of the chart, carries much of it: its ${countrySongs.length} annotated songs average `,
-      b(pct(sadMean(countrySongs))), ` sadness, against ${pct(sadMean(restSongs))} for the rest.`,
-    ] : []),
   ]);
 
   // Featured songs: each card's one action opens the shared song view, where Spotify lives.

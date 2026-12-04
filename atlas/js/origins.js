@@ -1,6 +1,7 @@
 // Track 03 · Who sang them. Origins of credited artists: strip → map → treemap → songs.
 import { NAMED_GENRES, GENRE_COLOR, genreBucket, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, textOn, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
+import { setSidePanel } from "./sidepanels.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const GENRE_ORDER = [...NAMED_GENRES, "Other"];
@@ -77,7 +78,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   const all = periodStats(data, first, last);
   const facts = originFacts(yearly, all);
   const factsW = originFacts(yearlyW, all);
-  writeDek(facts, all, yearly);
+  writeDek(facts, yearly);
 
   const ERAS = [
     { id: "all", label: "All years", from: first, to: last },
@@ -112,6 +113,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   }
   function setOrigin(code) {
     if (!state.stats.byOrigin.has(code)) return;
+    const breakdown = document.getElementById("origin-artists");
+    setSidePanel(breakdown, true, document.activeElement !== document.getElementById("origin-select"));
     state.origin = code;
     pickDefaultArtist();
     render(["map", "tree", "artist", "table"]);
@@ -552,15 +555,15 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   };
   views.summary = summaryView;
 
-  // Resize
-  let lastW = 0, raf = null;
-  new ResizeObserver(([e]) => {
-    const w = Math.round(e.contentRect.width);
-    if (w === lastW) return;
-    lastW = w;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => { views.strip.resize(); views.map.resize(); views.tree.resize(); });
-  }).observe(document.getElementById("origins"));
+  // Hidden charts acquire a width when the reader opens their view.
+  for (const [selector, view] of [[".strip-wrap", views.strip], [".map-wrap", views.map], ["#origin-tree", views.tree]]) {
+    let lastWidth = 0;
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width !== lastWidth && width > 0) view.resize();
+      lastWidth = width;
+    }).observe(document.querySelector(selector));
+  }
 
   setPeriod(initialYear ?? first, initialYear ?? last);
   window.hitAtlasOrigins = { yearly, facts, factsW };
@@ -590,13 +593,9 @@ function originFacts(yearly, all) {
 }
 
 // One lead finding. Every share uses the artists with a documented origin as its denominator.
-function writeDek(f, all, yearly) {
-  const dek = document.getElementById("origins-dek");
-  const fraction = f.usShare >= 0.74 && f.usShare < 0.77 ? "Three of every four" : `${pct(f.usShare * 100, 0)} of`;
-  dek.replaceChildren(
-    `${fraction} credited artists with a documented origin since ${all.from} were born or formed in the U.S. `,
-    `The chart was least American in ${f.peak.year}, when `, el("b", { text: `${f.peak.outside} of its ${f.peak.known}` }),
-    ` artists with a known origin came from elsewhere, ${f.peak.ukCount} of them from Britain.`);
+function writeDek(f, yearly) {
+  document.getElementById("origins-dek").textContent =
+    `In ${f.peak.year}, ${f.peak.outside} of the ${f.peak.known} credited artists with known origins came from outside the U.S. Pick a country to find its artists.`;
   // Related research (Data & method): the peak beside the first British Invasion's high.
   const rr = document.getElementById("rr-origins");
   const share = d => (d.uk + d.elsewhere) / d.known;

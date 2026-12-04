@@ -613,7 +613,8 @@ export function createSongDialog(data, store) {
     dlg.close();
     store.set({ year: entry.year, emotion: null, genre: null });
     // Land the crate just below the masthead and Track 01's sticky controls.
-    const panel = document.querySelector(".panel-crate");
+    $("crate-disclosure").open = true;
+    const panel = $("crate-disclosure");
     const controls = document.querySelector("#heart .controls");
     const offset = document.querySelector(".masthead").offsetHeight + (controls ? controls.offsetHeight : 0) + 10;
     window.scrollTo({ top: panel.getBoundingClientRect().top + window.scrollY - offset, behavior: reducedMotion() ? "auto" : "smooth" });

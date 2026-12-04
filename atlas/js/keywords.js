@@ -1,7 +1,8 @@
 // Track 02 · Genre words: one genre's distinctive words (TF-IDF) beside its most-used words (frequency).
 // Source: lyric_keywords_1959-2026.csv, condensed by build_atlas_data.py into data/keywords.json.
 import { el, pct, yearLabel, GENRE_COLOR, genreBucket, showTip, hideTip, tipRow } from "./core.js";
-import { shown } from "./words.js";
+import { shown } from "./words.js?v=side-views";
+import { setSidePanel } from "./sidepanels.js";
 
 const KEYWORDS_URL = "data/keywords.json";
 const ALL = "1959-2025";
@@ -88,7 +89,14 @@ export function initKeywords(data, store) {
           el("span", { class: "w", text: shown(d.term) }),
           el("span", { class: "track", "aria-hidden": "true" }, el("span", { class: "bar", style: `width:${(value / max) * 100}%;background:${color}` })),
           el("span", { class: "v", text: kind === "tfidf" ? `${d.songs} songs` : value.toFixed(1) }));
-        b.addEventListener("click", () => store.set({ word: d.term }));
+        b.addEventListener("click", () => {
+          store.set({ word: d.term });
+          setSidePanel(document.getElementById("word-trend"));
+          hideTip();
+          const title = document.getElementById("trace-title");
+          title.focus({ preventScroll: true });
+          title.scrollIntoView({ block: "start" });
+        });
         b.addEventListener("pointermove", evt => showTip([
           el("div", { class: "tt-head", text: `“${shown(d.term)}” · ${genre}` }),
           el("div", { class: "tt-sub", text: periodName(state) }),

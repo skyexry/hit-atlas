@@ -82,17 +82,15 @@ export function initSound(data, store, dialog) {
   }
   const allSongs = songsFor("all");
   const allFacts = facts(allSongs);
-  const share = (k, n) => (n ? pct(k / n * 100, 0) : "–");
-  // One example, then one finding. Valence is defined here, once, at its first mention.
-  const example = allSongs.find(e => e.song.id === LAST_CHRISTMAS)
-    || allFacts.sad.slice().sort((a, b) => b.audio.valence - a.audio.valence)[0];
-  document.getElementById("sound-dek").replaceChildren(
-    `“${example.title}” (${example.artist}) has lyrics that are `, el("b", { text: `${pct(sadAngry(example.song), 0)} sad or angry` }),
-    `, yet its recording scores `, el("b", { text: example.audio.valence.toFixed(2) }),
-    ` on valence, ReccoBeats’ 0–1 estimate of how positive a recording sounds. Sad words often come with bright sound: `,
-    el("b", { text: share(allFacts.sadBright, allFacts.sad.length) }),
-    ` of the mostly sad or angry hits from ${years[0]} through the ${last} estimate score above 0.5, against `,
-    el("b", { text: share(allFacts.happyBright, allFacts.happy.length) }), " of the mostly joyful or loving ones.");
+  const example = allSongs.find(e => e.song.id === LAST_CHRISTMAS);
+  const dek = document.getElementById("sound-dek");
+  if (example) {
+    const record = el("button", { type: "button", class: "link-btn", text: `“${example.title}”` });
+    record.addEventListener("click", () => dialog.open(example, [example], { source: "sound" }));
+    dek.replaceChildren(record, " pairs heartbroken lyrics with an upbeat recording. How common is that pairing?");
+  } else {
+    dek.textContent = "Compare what the words express with how the recording sounds.";
+  }
 
   // Data & method: coverage of the whole range, and the related-research comparison.
   const cAll = coverage("all"), est = yearOf(last);
@@ -575,7 +573,7 @@ export function initSound(data, store, dialog) {
     if (w === lastW) return;
     lastW = w;
     render(false);
-  }).observe(document.getElementById("sound"));
+  }).observe(document.querySelector(".swarm-wrap"));
   render(false);
   return { songsFor, facts };
 }

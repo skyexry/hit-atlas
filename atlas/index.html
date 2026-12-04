@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,0..100;1,9..144,300..800,0..100&display=swap">
-  <link rel="stylesheet" href="atlas.css?v=tracklist">
+  <link rel="stylesheet" href="atlas.css?v=side-views">
   <script defer src="../billboard-year-end/site/d3.min.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=side-views"></script>
 </head>
 <body>
 <a class="skip" href="#heart">Skip to the interactive chapter</a>
@@ -36,7 +36,7 @@
     <li><a href="#origins"><span class="rail-no">03</span><span class="rail-name">Artists</span></a></li>
     <li><a href="#sound"><span class="rail-no">04</span><span class="rail-name">Sound</span></a></li>
     <li><a href="#shelf"><span class="rail-no">05</span><span class="rail-name">Shelf</span></a></li>
-    <li class="rail-notes"><a href="#notes"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Data &amp; method</span></a></li>
+    <li class="rail-notes"><a href="#notes" aria-haspopup="dialog" aria-controls="methods-panel"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Data &amp; method</span></a></li>
   </ol>
 </nav>
 
@@ -73,7 +73,11 @@
         <h2>Each groove is one year</h2>
         <p>The outside groove is 1959, and the rings move inward to the 2026 estimate at the label. A longer arc within a groove means a larger share of that feeling. Each annotated song counts equally in its year.</p>
         <ul class="emo-key" id="hero-key" aria-label="Feelings"></ul>
-        <p class="fine">Hover over the record, or tab to it and use the arrow keys, to see a year’s percentages. For exact comparisons across years, use the <a href="#feeling-trend">line chart</a> or its table in Track 01. <a class="method-link" href="#m-opening">Method &amp; sources</a></p>
+        <p class="fine">Hover over the record, or tab to it and use the arrow keys, to see a year’s percentages. For exact comparisons across years, use the <a href="#feeling-trend">line chart</a> or its table in Track 01.</p>
+        <details class="method-note panel-foot">
+          <summary>How to read the grooves</summary>
+          <p>Compare the colored arcs within one year. For comparisons between years, the Track 01 line chart puts every year on the same scale. <a target="_blank" rel="noopener" href="https://doi.org/10.1080/01621459.1984.10478080">Cleveland &amp; McGill (1984)</a>.</p>
+        </details>
         </div>
       </article>
 
@@ -98,7 +102,7 @@
       <article class="step" data-step="4" id="step-open">
         <div class="step-card">
         <p class="step-num" id="era3-range"></p>
-        <h2>No feeling leads</h2>
+        <h2>The lead narrows</h2>
         <p id="era3-text"></p>
         <div class="feature" data-feature="2024-1"></div>
         </div>
@@ -107,7 +111,7 @@
       <article class="step" data-step="5" id="step-2026">
         <div class="step-card">
         <p class="step-num">2026 estimate · 48 weekly charts through November 28</p>
-        <h2>Love is back, carrying heartbreak</h2>
+        <h2>Love leads the estimate</h2>
         <p id="era4-text"></p>
         <div class="feature" data-feature="2026-1"></div>
         </div>
@@ -115,8 +119,8 @@
 
       <article class="step step-cta" data-step="6">
         <div class="step-card">
-        <h2>Now pick a year</h2>
-        <p>Every year’s chart opens as a crate of 100 records. Each groove follows one song’s lyric from its first line at the edge to its last line at the label.</p>
+        <h2>Which songs shaped your year?</h2>
+        <p>Open a year’s crate. Each record takes you through one song, from its first lyric at the edge to its last at the center.</p>
         <a class="btn btn-ink" href="#chart-crate">Open the crate <span aria-hidden="true">→</span></a>
         </div>
       </article>
@@ -127,7 +131,7 @@
   <section id="heart" class="chapter" aria-labelledby="heart-title">
     <header class="chapter-head">
       <p class="track-mark">Track 01</p>
-      <h2 id="heart-title">Who leads the heart of the chart?</h2>
+      <h2 id="heart-title">Which feeling led the chart?</h2>
       <p class="dek" id="heart-dek"></p>
     </header>
 
@@ -144,66 +148,76 @@
     <figure class="panel panel-lines" id="feeling-trend">
       <figcaption class="panel-head">
         <h3>Share of lyric text by feeling, 1959–2026</h3>
-        <p class="panel-sub">Each year averages its annotated songs equally; the strip under the lines shows which feeling led. Select a year to open its crate below.</p>
+        <p class="panel-sub">Each song counts equally. The strip shows which of the four main feelings led. Select a year to open its records.</p>
       </figcaption>
       <div class="lines-wrap">
         <svg id="lines" role="img" aria-labelledby="lines-desc"></svg>
         <p id="lines-desc" class="sr-only"></p>
       </div>
-      <p class="panel-foot"><a class="method-link" href="#m-feelings">Method &amp; sources</a></p>
+      <details class="method-note panel-foot">
+        <summary>Astra lyric annotations</summary>
+        <p>Astra reads the whole lyric and labels each segment. A song’s share is the fraction of its lyric characters with that label. The annual average gives each annotated song equal weight. <a target="_blank" rel="noopener" href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins">Annotation protocol</a>.</p>
+      </details>
     </figure>
 
-    <div class="year-detail" id="chart-crate">
-      <section class="panel panel-crate" aria-labelledby="crate-title">
-        <header class="crate-head">
-          <div class="big-year" id="big-year" aria-hidden="true"></div>
-          <div class="crate-titles">
-            <h3 id="crate-title">The year’s records</h3>
-            <p class="panel-sub" id="crate-sub"></p>
+    <details class="disclosure" id="crate-disclosure">
+      <summary id="crate-summary">Browse this year’s records</summary>
+      <div class="year-detail chart-pair" id="chart-crate">
+        <section class="panel panel-crate" aria-labelledby="crate-title">
+          <header class="crate-head">
+            <div class="big-year" id="big-year" aria-hidden="true"></div>
+            <div class="crate-titles">
+              <h3 id="crate-title">The year’s records</h3>
+              <p class="panel-sub" id="crate-sub"></p>
+            </div>
+            <div class="seg-field" id="crate-order" role="group" aria-labelledby="crate-order-label">
+              <span class="seg-label" id="crate-order-label">Sort by</span>
+              <span class="seg-toggle">
+                <button type="button" data-order="rank" aria-pressed="true">Chart rank</button>
+                <button type="button" data-order="feeling" aria-pressed="false">Main feeling</button>
+              </span>
+            </div>
+          </header>
+          <div class="side-actions"><button type="button" class="side-toggle" aria-expanded="false" aria-controls="year-composition">Feelings and genres this year</button></div>
+          <div class="crate-legend" aria-hidden="true">
+            <svg viewBox="0 0 120 120" class="legend-record" id="legend-record"></svg>
+            <ul>
+              <li><b>Edge</b> first lyric line</li>
+              <li><b>Grooves</b> feeling of each lyric segment, in order</li>
+              <li><b>Label</b> chart rank</li>
+              <li><span class="nodata-swatch"></span> no lyrics to annotate</li>
+            </ul>
           </div>
-          <div class="seg-field" id="crate-order" role="group" aria-labelledby="crate-order-label">
-            <span class="seg-label" id="crate-order-label">Sort by</span>
-            <span class="seg-toggle">
-              <button type="button" data-order="rank" aria-pressed="true">Chart rank</button>
-              <button type="button" data-order="feeling" aria-pressed="false">Main feeling</button>
-            </span>
-          </div>
-        </header>
-        <div class="crate-legend" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="legend-record" id="legend-record"></svg>
-          <ul>
-            <li><b>Edge</b> first lyric line</li>
-            <li><b>Grooves</b> feeling of each lyric segment, in order</li>
-            <li><b>Label</b> chart rank</li>
-            <li><span class="nodata-swatch"></span> no lyrics to annotate</li>
-          </ul>
-        </div>
-        <div id="crate" class="crate"></div>
-        <p class="fine crate-hint">Select a record to open it. Inside the crate, the arrow keys move between records.</p>
-      </section>
-
-      <aside class="side">
-        <section class="panel panel-feel" aria-labelledby="feel-title">
-          <h3 id="feel-title">Feelings this year</h3>
-          <div id="feel-bar" class="tall-bar"></div>
-          <ul id="feel-legend" class="feel-legend"></ul>
-          <p class="fine" id="feel-coverage"></p>
+          <div id="crate" class="crate"></div>
+          <p class="fine crate-hint">Select a record to open it. Inside the crate, the arrow keys move between records.</p>
         </section>
-        <section class="panel panel-genre" aria-labelledby="genre-title">
-          <h3 id="genre-title">Genres this year</h3>
-          <p class="panel-sub">Each chart entry splits one unit across its genre tags. Select a genre to find its records.</p>
-          <div class="pie-row">
-            <svg id="genre-pie" viewBox="0 0 240 240" role="group" aria-label="Genre share pie chart"></svg>
-            <ol id="genre-list" class="genre-list"></ol>
-          </div>
-          <p class="panel-foot"><a class="method-link" href="#m-genres">Method &amp; sources</a></p>
-        </section>
-      </aside>
-    </div>
 
-    <details class="table-view">
-      <summary>Table view: annual shares and coverage</summary>
-      <div class="table-scroll"><table id="annual-table"></table></div>
+        <aside id="year-composition" class="side side-panel" hidden aria-label="Year composition">
+          <button type="button" class="side-close" aria-label="Close year composition">Close</button>
+          <section class="panel panel-feel" aria-labelledby="feel-title">
+            <h3 id="feel-title">Average share of lyrics</h3>
+            <div id="feel-bar" class="tall-bar"></div>
+            <ul id="feel-legend" class="feel-legend"></ul>
+            <p class="fine" id="feel-coverage"></p>
+          </section>
+          <section class="panel panel-genre" aria-labelledby="genre-title">
+            <h3 id="genre-title">Genres this year</h3>
+            <p class="panel-sub">Each chart entry splits one unit across its genre tags. Select a genre to find its records.</p>
+            <div class="pie-row">
+              <svg id="genre-pie" viewBox="0 0 240 240" role="group" aria-label="Genre share pie chart"></svg>
+              <ol id="genre-list" class="genre-list"></ol>
+            </div>
+            <details class="method-note panel-foot">
+              <summary>Genre tags and weighting</summary>
+              <p>Each chart entry counts once. A song tagged Pop and Rock contributes half to each. The labels come from published genre tags and catalog matches. <a target="_blank" rel="noopener" href="../billboard-year-end/data/genres.csv">Genre data</a>.</p>
+            </details>
+          </section>
+        </aside>
+      </div>
+      <details class="table-view">
+        <summary>Table view: annual shares and coverage</summary>
+        <div class="table-scroll"><table id="annual-table"></table></div>
+      </details>
     </details>
 
     <details class="disclosure genre-history" id="genre-history">
@@ -225,7 +239,10 @@
           <p id="genre-stack-desc" class="sr-only"></p>
         </div>
         <div id="multiples" class="multiples" hidden></div>
-        <p class="panel-foot"><a class="method-link" href="#m-genres">Method &amp; sources</a></p>
+        <details class="method-note panel-foot">
+          <summary>Genre tags and weighting</summary>
+          <p>Each chart entry counts once. A song tagged Pop and Rock contributes half to each. The labels come from published genre tags and catalog matches. <a target="_blank" rel="noopener" href="../billboard-year-end/data/genres.csv">Genre data</a>.</p>
+        </details>
       </div>
     </details>
   </section>
@@ -255,7 +272,7 @@
       <span id="w-status" class="w-status" role="status" aria-live="polite"></span>
     </div>
 
-    <div class="words-grid" id="word-explorer">
+    <div class="words-grid chart-pair" id="word-explorer">
       <figure class="panel panel-bubbles">
         <figcaption class="panel-head">
           <h3 id="bubble-title">The year in words</h3>
@@ -263,12 +280,34 @@
         </figcaption>
         <div class="bubbles-wrap"><svg id="bubbles" role="group" aria-label="Word bubbles for the selected year"></svg></div>
         <p class="fine" id="bubble-note"></p>
+        <div class="side-actions">
+          <button type="button" class="side-toggle" aria-expanded="false" aria-controls="word-trend">Word trend</button>
+          <button type="button" class="side-toggle" aria-expanded="false" aria-controls="bubble-data">View bubble data</button>
+        </div>
       </figure>
-      <aside class="panel panel-trace" aria-labelledby="trace-title">
-        <h3 id="trace-title">“love”</h3>
+      <aside id="word-trend" class="panel panel-trace side-panel" hidden aria-labelledby="trace-title">
+        <button type="button" class="side-close" aria-label="Close word trend">Close</button>
+        <h3 id="trace-title" tabindex="-1">“love”</h3>
+        <fieldset id="trace-metric" class="trace-measure">
+          <legend class="sr-only">Trend measure</legend>
+          <label><input class="sr-only" type="radio" name="trend" value="rate" checked><span>Word frequency</span></label>
+          <label><input class="sr-only" type="radio" name="trend" value="share"><span>Songs using it</span></label>
+          <label><input class="sr-only" type="radio" name="trend" value="len"><span>Song length</span></label>
+        </fieldset>
         <div class="trace-wrap"><svg id="trace" role="img"></svg></div>
         <p class="fine" id="trace-note"></p>
-        <p class="panel-foot"><a class="method-link" href="#m-words">Method &amp; sources</a></p>
+        <div class="method-with-study panel-foot">
+          <details class="method-note">
+            <summary>How words are counted</summary>
+            <p>We count words in cleaned English lyrics, including repeated lines. The frequency trend averages uses per 1,000 words across all eligible songs that year, including songs where the word never appears. <a target="_blank" rel="noopener" href="../billboard-year-end/data/lyric_year_words.csv">Annual word counts</a>.</p>
+          </details>
+          <a id="love-study" href="https://doi.org/10.1017/ehs.2019.11" target="_blank" rel="noopener">Related study (Brand et al., 2019)</a>
+        </div>
+      </aside>
+      <aside id="bubble-data" class="panel side-panel" hidden aria-labelledby="bubble-data-title">
+        <button type="button" class="side-close" aria-label="Close bubble data">Close</button>
+        <h3 id="bubble-data-title">Bubble data</h3>
+        <div class="table-scroll"><table id="words-table" aria-labelledby="bubble-data-title"></table></div>
       </aside>
     </div>
 
@@ -278,47 +317,49 @@
       <ol id="ws-list" class="ws-list"></ol>
     </section>
 
-    <section class="panel panel-genrewords" id="genre-words" aria-labelledby="gw-title">
-      <header class="panel-head panel-head-row">
-        <div>
-          <h3 id="gw-title">What sets a genre’s words apart</h3>
-          <p class="panel-sub">Distinctive words are used more in this genre than in the other genres charting in the same period. Most-used words are simply the genre’s commonest. Select a word to trace it above.</p>
+    <details class="disclosure">
+      <summary>Explore words by genre</summary>
+      <section class="panel panel-genrewords" id="genre-words" aria-labelledby="gw-title">
+        <header class="panel-head panel-head-row">
+          <div>
+            <h3 id="gw-title">Which words set a genre apart?</h3>
+            <p class="panel-sub">Distinctive words are used more in this genre than in the other genres charting in the same period. Most-used words are simply the genre’s commonest. Select a word to see its trend across all genres.</p>
+          </div>
+          <div class="seg-field" id="gw-scope" role="group" aria-labelledby="gw-scope-label">
+            <span class="seg-label" id="gw-scope-label">Period</span>
+            <span class="seg-toggle">
+              <button type="button" data-scope="year" aria-pressed="true">This year</button>
+              <button type="button" data-scope="all" aria-pressed="false">All published charts</button>
+            </span>
+          </div>
+        </header>
+        <div class="chip-row gw-genres" id="gw-genres" role="group" aria-label="Genre, with its number of eligible songs"></div>
+        <p class="gw-head" id="gw-head" aria-live="polite"></p>
+        <div class="gw-lists">
+          <section aria-labelledby="gw-t-h">
+            <h4 class="gw-list-h" id="gw-t-h">Distinctive <span>Bar: TF-IDF score. Count: songs using the word.</span></h4>
+            <ol class="gw-list" id="gw-tfidf"></ol>
+          </section>
+          <section aria-labelledby="gw-f-h">
+            <h4 class="gw-list-h" id="gw-f-h">Most used <span>uses per 1,000 words</span></h4>
+            <ol class="gw-list" id="gw-freq"></ol>
+          </section>
         </div>
-        <div class="seg-field" id="gw-scope" role="group" aria-labelledby="gw-scope-label">
-          <span class="seg-label" id="gw-scope-label">Period</span>
-          <span class="seg-toggle">
-            <button type="button" data-scope="year" aria-pressed="true">This year</button>
-            <button type="button" data-scope="all" aria-pressed="false">All published charts</button>
-          </span>
-        </div>
-      </header>
-      <div class="chip-row gw-genres" id="gw-genres" role="group" aria-label="Genre, with its number of eligible songs"></div>
-      <p class="gw-head" id="gw-head" aria-live="polite"></p>
-      <div class="gw-lists">
-        <section aria-labelledby="gw-t-h">
-          <h4 class="gw-list-h" id="gw-t-h">Distinctive <span>TF-IDF score · songs using it</span></h4>
-          <ol class="gw-list" id="gw-tfidf"></ol>
-        </section>
-        <section aria-labelledby="gw-f-h">
-          <h4 class="gw-list-h" id="gw-f-h">Most used <span>uses per 1,000 words</span></h4>
-          <ol class="gw-list" id="gw-freq"></ol>
-        </section>
-      </div>
-      <p class="fine" id="gw-note"></p>
-      <p class="panel-foot"><a class="method-link" href="#m-keywords">Method &amp; sources</a></p>
-    </section>
-
-    <details class="table-view">
-      <summary id="words-table-summary">Table view: the year’s 60 words</summary>
-      <div class="table-scroll"><table id="words-table"></table></div>
+        <p class="fine" id="gw-note"></p>
+        <details class="method-note panel-foot">
+          <summary>TF-IDF method</summary>
+          <p>TF-IDF gives more weight to words used often in one genre and across fewer genres. “Most used” ranks words by their average frequency per song. <a target="_blank" rel="noopener" href="https://doi.org/10.1016/0306-4573%2888%2990021-0">Salton &amp; Buckley (1988)</a>.</p>
+        </details>
+      </section>
     </details>
+
   </section>
 
   <!-- TRACK 03 ─────────────────────────────────────────── -->
   <section id="origins" class="chapter" aria-labelledby="origins-title">
     <header class="chapter-head">
       <p class="track-mark">Track 03</p>
-      <h2 id="origins-title">How American is the American chart?</h2>
+      <h2 id="origins-title">Where did the artists behind the hits come from?</h2>
       <p class="dek" id="origins-dek"></p>
     </header>
 
@@ -332,62 +373,81 @@
       </div>
     </div>
 
-    <figure class="panel panel-strip">
-      <figcaption class="panel-head panel-head-row">
-        <div>
-          <h3 id="strip-title">Artists from outside the U.S., share of each year’s credited artists</h3>
-          <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S. Drag across the bars to choose years, or click one year.</p>
+    <div class="reading-views" role="group" aria-label="Artist views">
+      <button type="button" aria-controls="origin-geography" aria-pressed="true">Artist map</button>
+      <button type="button" aria-controls="origin-timeline" aria-pressed="false">Chart presence over time</button>
+    </div>
+
+    <div class="reading-panel" id="origin-timeline" hidden>
+      <figure class="panel panel-strip">
+        <figcaption class="panel-head panel-head-row">
+          <div>
+            <h3 id="strip-title">Artists from outside the U.S., share of each year’s credited artists</h3>
+            <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S. Drag across the bars to choose years, or click one year.</p>
+          </div>
+          <div class="seg-field" id="strip-measure" role="group" aria-labelledby="strip-measure-label">
+            <span class="seg-label" id="strip-measure-label">Count by</span>
+            <span class="seg-toggle">
+              <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
+              <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
+            </span>
+          </div>
+        </figcaption>
+        <div class="strip-wrap">
+          <svg id="origin-strip" role="img" aria-labelledby="origin-strip-desc"></svg>
+          <p id="origin-strip-desc" class="sr-only"></p>
+          <p class="fine strip-note" id="strip-note" aria-live="polite"></p>
         </div>
-        <div class="seg-field" id="strip-measure" role="group" aria-labelledby="strip-measure-label">
-          <span class="seg-label" id="strip-measure-label">Count by</span>
-          <span class="seg-toggle">
-            <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
-            <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
-          </span>
-        </div>
-      </figcaption>
-      <div class="strip-wrap">
-        <svg id="origin-strip" role="img" aria-labelledby="origin-strip-desc"></svg>
-        <p id="origin-strip-desc" class="sr-only"></p>
-        <p class="fine strip-note" id="strip-note" aria-live="polite"></p>
+      </figure>
+    </div>
+
+
+    <div class="reading-panel" id="origin-geography">
+      <p class="origin-summary" id="origin-summary" aria-live="polite"></p>
+      <div class="chart-pair">
+        <figure class="panel panel-map" id="artist-map">
+          <figcaption class="panel-head">
+            <h3 id="map-title">Where the artists came from</h3>
+            <p class="panel-sub">Circle area shows how many distinct artists came from each country. The largest circle sets the scale for each period. Select a country to see its artists.</p>
+          </figcaption>
+          <div class="map-wrap"><svg id="origin-map" role="group" aria-label="Map of artist origins"></svg></div>
+          <div class="map-legend" id="map-legend"></div>
+          <div class="side-actions"><button type="button" class="side-toggle" aria-expanded="false" aria-controls="origin-artists">Explore artists and their records</button></div>
+        </figure>
+
+        <aside class="panel side-panel" id="origin-artists" hidden aria-labelledby="tree-title">
+          <button type="button" class="side-close" aria-label="Close artist details">Close</button>
+          <div class="origin-detail">
+            <section class="panel panel-tree" aria-labelledby="tree-title">
+              <div class="tree-top">
+                <h3 id="tree-title">Artists from one origin</h3>
+                <label class="inline-select"><span class="sr-only">Origin</span><select id="origin-select"></select></label>
+              </div>
+              <p class="panel-sub" id="tree-head"></p>
+              <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
+              <div id="origin-tree" class="origin-tree"></div>
+              <div class="tree-legend" id="tree-legend"></div>
+            </section>
+            <aside class="panel panel-artist" aria-labelledby="artist-title">
+              <div class="tree-top">
+                <h3 id="artist-title">Their records</h3>
+                <label class="inline-select"><span class="sr-only">Artist</span><select id="artist-select"></select></label>
+              </div>
+              <div id="artist-detail" aria-live="polite"></div>
+            </aside>
+          </div>
+        </aside>
       </div>
-    </figure>
-    <p class="origin-summary" id="origin-summary" aria-live="polite"></p>
-
-    <figure class="panel panel-map" id="artist-map">
-      <figcaption class="panel-head">
-        <h3 id="map-title">Where the artists came from</h3>
-        <p class="panel-sub">Each record is one origin, sized by its number of distinct credited artists. Select a country to see its artists.</p>
-      </figcaption>
-      <div class="map-wrap"><svg id="origin-map" role="group" aria-label="Map of artist origins"></svg></div>
-      <div class="map-legend" id="map-legend"></div>
-    </figure>
-
-    <div class="origin-detail">
-      <section class="panel panel-tree" aria-labelledby="tree-title">
-        <div class="tree-top">
-          <h3 id="tree-title">Artists from one origin</h3>
-          <label class="inline-select"><span class="sr-only">Origin</span><select id="origin-select"></select></label>
-        </div>
-        <p class="panel-sub" id="tree-head"></p>
-        <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
-        <div id="origin-tree" class="origin-tree"></div>
-        <div class="tree-legend" id="tree-legend"></div>
-      </section>
-      <aside class="panel panel-artist" aria-labelledby="artist-title">
-        <div class="tree-top">
-          <h3 id="artist-title">Their records</h3>
-          <label class="inline-select"><span class="sr-only">Artist</span><select id="artist-select"></select></label>
-        </div>
-        <div id="artist-detail" aria-live="polite"></div>
-      </aside>
     </div>
 
     <details class="table-view">
       <summary id="origin-table-summary">Table view: origins</summary>
       <div class="table-scroll"><table id="origin-table"></table></div>
     </details>
-    <p class="panel-foot"><a class="method-link" href="#m-origins">Method &amp; sources</a></p>
+    <details class="method-note panel-foot">
+      <summary>Artist origin sources</summary>
+      <p>A solo artist’s origin is their birthplace. For groups, we use their formation place or documented origin. The map counts each credited artist once in the selected period. <a target="_blank" rel="noopener" href="https://www.wikidata.org/wiki/Property:P19">Birthplace</a> and <a target="_blank" rel="noopener" href="https://www.wikidata.org/wiki/Property:P740">formation place</a> in Wikidata.</p>
+    </details>
   </section>
 
   <!-- TRACK 04 ─────────────────────────────────────────── -->
@@ -402,16 +462,37 @@
       <div class="chip-row" id="sound-years" role="group" aria-label="Years"></div>
     </div>
 
-    <figure class="panel panel-compare sound-tiles" id="sound-tiles">
-      <figcaption class="panel-head">
-        <h3 id="compare-title">What share of each group scores above 0.5 on audio valence?</h3>
-        <p class="panel-sub">Each row holds the songs whose lyric text is mostly sad or angry, or mostly joyful or loving. Choose years above to recompute.</p>
-      </figcaption>
-      <div class="compare" id="compare-rows" aria-live="polite"></div>
-      <p class="fine" id="compare-note"></p>
-    </figure>
+    <div class="reading-views" role="group" aria-label="Sound views">
+      <button type="button" aria-controls="sound-tiles" aria-pressed="true">Lyric mood and sound</button>
+      <button type="button" aria-controls="sound-features" aria-pressed="false">Explore audio features</button>
+    </div>
 
-    <figure class="panel panel-swarm">
+    <div class="reading-panel chart-pair" id="sound-tiles">
+      <figure class="panel panel-compare sound-tiles">
+        <figcaption class="panel-head">
+          <h3 id="compare-title">How often does the recording sound upbeat?</h3>
+          <p class="panel-sub">Each song has at least half its lyrics in the named feelings. Here, upbeat means an audio valence above 0.5 on ReccoBeats’ 0–1 scale.</p>
+        </figcaption>
+        <div class="compare" id="compare-rows" aria-live="polite"></div>
+        <p class="fine" id="compare-note"></p>
+        <div class="side-actions"><button type="button" class="side-toggle" aria-expanded="false" aria-controls="sound-examples">Hear the exceptions</button></div>
+      </figure>
+      <aside class="exceptions side-panel" id="sound-examples" hidden aria-label="Songs where lyrics and sound differ">
+        <button type="button" class="side-close" aria-label="Close exception songs">Close</button>
+        <section class="panel" aria-labelledby="exc-sad-title">
+          <h3 id="exc-sad-title">Sad words, bright sound</h3>
+          <p class="panel-sub">At least 60% sad or angry lyrics. The most upbeat recordings come first.</p>
+          <ol id="exc-sad" class="exc-list"></ol>
+        </section>
+        <section class="panel" aria-labelledby="exc-glad-title">
+          <h3 id="exc-glad-title">Bright words, dark sound</h3>
+          <p class="panel-sub">At least 60% joyful or loving lyrics. The lowest-valence recordings come first.</p>
+          <ol id="exc-glad" class="exc-list"></ol>
+        </section>
+      </aside>
+    </div>
+
+    <figure class="panel panel-swarm reading-panel" id="sound-features" hidden>
       <figcaption class="panel-head">
         <h3 id="swarm-title">How the sound differs by what the lyrics feel</h3>
         <div class="explore-controls">
@@ -439,28 +520,20 @@
         <svg id="sound-summary" role="img"></svg>
         <svg id="sound-swarm" role="img" style="display:none"></svg>
       </div>
-      <p class="sound-corr" id="sound-corr"></p>
+      <details class="table-view"><summary>How closely do lyrics and sound correlate?</summary>
+        <p class="sound-corr" id="sound-corr"></p>
+      </details>
     </figure>
-
-    <div class="exceptions">
-      <section class="panel" aria-labelledby="exc-sad-title">
-        <h3 id="exc-sad-title">Sad words, bright sound</h3>
-        <p class="panel-sub">Strongly sad or angry lyrics, a stricter cutoff than the comparison above, with valence above 0.5. Highest valence first.</p>
-        <ol id="exc-sad" class="exc-list"></ol>
-      </section>
-      <section class="panel" aria-labelledby="exc-glad-title">
-        <h3 id="exc-glad-title">Bright words, dark sound</h3>
-        <p class="panel-sub">Strongly joyful or loving lyrics with valence at or below 0.5. Lowest valence first.</p>
-        <ol id="exc-glad" class="exc-list"></ol>
-      </section>
-    </div>
 
     <details class="table-view">
       <summary id="sound-table-summary">Table view</summary>
       <div class="sum-scroll"><table id="sound-summary-table" class="sum-table"></table></div>
       <div class="table-scroll"><table id="sound-table"></table></div>
     </details>
-    <p class="panel-foot"><a class="method-link" href="#m-sound">Method &amp; sources</a></p>
+    <details class="method-note panel-foot">
+      <summary>ReccoBeats features and lyric groups</summary>
+      <p>The bars compare songs with at least half their lyrics labeled sad or angry, or joyful or loving. Each bar counts the share of songs with a <a target="_blank" rel="noopener" href="https://reccobeats.com/docs/apis/get-track-audio-features">ReccoBeats valence</a> above 0.5. Higher valence means the recording is estimated to sound more positive.</p>
+    </details>
   </section>
 
   <!-- TRACK 05 ─────────────────────────────────────────── -->
@@ -468,7 +541,7 @@
     <header class="chapter-head">
       <p class="track-mark">Track 05</p>
       <h2 id="shelf-title">Pull any record off the shelf.</h2>
-      <p class="dek">Browse by year or search all years by song or artist.</p>
+      <p class="dek">Find a song you know. Search by title or artist, or browse a year’s records.</p>
     </header>
     <div class="shelf-controls">
       <form class="shelf-search" id="shelf-search" role="search">
@@ -490,7 +563,10 @@
       <button type="button" class="btn btn-line more-btn" id="shelf-more" aria-controls="shelf-grid" hidden></button>
       <button type="button" class="btn btn-line more-btn" id="shelf-fewer" aria-controls="shelf-grid" hidden></button>
     </div>
-    <p class="panel-foot"><a class="method-link" href="#m-shelf">Method &amp; sources</a></p>
+    <details class="method-note panel-foot">
+      <summary>Method &amp; sources</summary>
+      <p>Covers and previews come from the matched Spotify recording. When a recording match is missing, the song offers a Spotify search. The colored grooves show the lyric annotations.</p>
+    </details>
   </section>
 
   <!-- DATA & METHOD ────────────────────────────────────── -->
@@ -620,6 +696,16 @@
 
 <div id="tooltip" class="tooltip" role="status" aria-live="polite" hidden></div>
 
+<dialog id="methods-panel" class="methods-panel" aria-labelledby="methods-title">
+  <header>
+    <h2 id="methods-title">Data &amp; method</h2>
+    <form method="dialog"><button type="submit" class="btn btn-line" autofocus>Close</button></form>
+  </header>
+  <label for="methods-topic">Topic</label>
+  <select id="methods-topic"></select>
+  <div class="method-text" id="methods-content"></div>
+</dialog>
+
 <dialog id="song-dialog" class="song-dialog" aria-labelledby="sd-title">
   <form method="dialog" class="sd-close-row"><button class="icon-btn" value="close" aria-label="Close song">✕</button></form>
   <div class="sd-body">
@@ -663,7 +749,10 @@
     <section class="sd-cell sd-cell-sound"><h3 class="micro">Sound compared</h3><div id="sd-audio"></div></section>
   </div>
   <p class="sd-history" id="sd-history"></p>
-  <p class="sd-method"><a class="method-link" href="#m-dialog">Method &amp; sources</a></p>
+  <details class="method-note sd-method">
+    <summary>Method &amp; sources</summary>
+    <p>Follow the groove from the outside toward the center to read the lyrics in order. Each color is Astra’s main label for a segment. Dots flag possible sarcasm. <a target="_blank" rel="noopener" href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins">Annotation protocol</a>.</p>
+  </details>
   <div class="sd-nav">
     <button type="button" class="btn btn-line" id="sd-prev">◀ Previous record</button>
     <button type="button" class="btn btn-ink" id="sd-crate" hidden>Open this year’s crate</button>

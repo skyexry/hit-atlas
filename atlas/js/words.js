@@ -2,6 +2,7 @@
 import { COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
 import { gridRows } from "./more.js";
+import { setSidePanel } from "./sidepanels.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const INDEX_URL = "../billboard-year-end/data/lyric_term_index.json";
@@ -86,10 +87,8 @@ export function initWords(data, store, dialog) {
   const pub = love.filter(d => !d.est);
   const rank1 = pub.filter(d => d.row && d.row.rank === 1).length;
   const meanRate = (a, b) => d3.mean(pub.filter(d => d.y >= a && d.y <= b), d => d.row.rate);
-  document.getElementById("words-dek").replaceChildren(
-    "We’ve looked at what the lyrics express. Now let’s look at the words they use. ",
-    `Apart from common function words, ${quote(LOVE)} was the most-used word on ${rank1} of the ${pub.length} published charts, `,
-    `but songs say it less often: ${meanRate(1959, 1999).toFixed(1)} uses per 1,000 words on average in 1959–1999, ${meanRate(2020, 2025).toFixed(1)} in 2020–2025.`);
+  document.getElementById("words-dek").textContent =
+    `A song can express love without saying “love.” Even so, it was the most-used word on ${rank1} of ${pub.length} published charts after common function words were set aside.`;
   // Related research (Data & method): Brand et al. cover 1965–2015.
   const rrLove = document.getElementById("rr-love");
   if (rrLove) rrLove.textContent = `In Hit Atlas, the per-song rate went from ${meanRate(1965, 1969).toFixed(1)} uses per 1,000 words in 1965–1969 to ${meanRate(2011, 2015).toFixed(1)} in 2011–2015.`;
@@ -118,6 +117,12 @@ export function initWords(data, store, dialog) {
   const vocab = [...new Set(years.flatMap(y => lex(y).words.map(w => w[0])))].filter(t => shown(t) === t).sort();
   suggest.replaceChildren(...vocab.map(t => el("option", { value: t })));
   const form = document.getElementById("w-search"), input = document.getElementById("w-query");
+  function traceWord(word) {
+    stop();
+    store.set({ word });
+    setSidePanel(document.getElementById("word-trend"), true, true);
+    hideTip();
+  }
   input.addEventListener("focus", () => loadIndex(), { once: true });
   form.addEventListener("submit", async evt => {
     evt.preventDefault();
@@ -127,7 +132,7 @@ export function initWords(data, store, dialog) {
     try { await loadIndex(); } catch { return; }
     if (!index.terms[q]) { status.textContent = `${quote(q)} does not appear in the ${index.count.toLocaleString("en-US")} indexed lyrics.`; return; }
     status.textContent = "";
-    store.set({ word: q });
+    traceWord(q);
   });
 
   // ── Bubbles: x = songs using the word (exact), area = uses per 1,000 words ──
@@ -196,8 +201,8 @@ export function initWords(data, store, dialog) {
       .attr("fill", n => (isSel(n) ? COLORS.ink : COLORS.mark));
     g.attr("tabindex", 0).attr("role", "button")
       .attr("aria-label", n => `${shown(n.term)}: ${n.songs} of ${lex(yr).n} songs, ${n.rate.toFixed(2)} uses per 1,000 words, rank ${n.rank}`)
-      .on("click", (evt, n) => { stop(); store.set({ word: n.term }); })
-      .on("keydown", (evt, n) => { if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); store.set({ word: n.term }); } })
+      .on("click", (evt, n) => traceWord(n.term))
+      .on("keydown", (evt, n) => { if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); traceWord(n.term); } })
       .on("pointermove", (evt, n) => showTip(bubbleTip(n, yr), evt.clientX, evt.clientY))
       .on("pointerleave", hideTip)
       .on("focus", function (evt, n) { const b = this.getBoundingClientRect(); showTip(bubbleTip(n, yr), b.right, b.top); })
@@ -207,7 +212,7 @@ export function initWords(data, store, dialog) {
     const inTop = nodes.some(isSel);
     document.getElementById("bubble-note").textContent =
       `${lex(yr).n} English lyrics that year. ` +
-      (inTop ? "" : `${quote(state.word)} is not among this year’s 60 words; its trend is on the right. `) +
+      (inTop ? "" : `${quote(state.word)} is not among this year’s 60 words. `) +
       (k < 1 ? "The swarm is squeezed vertically to fit; positions across are exact. " : "") +
       (nodes.some(n => shown(n.term) !== n.term) ? "One racial slur is masked on screen and counted in the data." : "");
   }
@@ -221,10 +226,12 @@ export function initWords(data, store, dialog) {
     ];
   }
 
-  // ── Trace: three aligned panels on one time axis ──
+  // Draw the selected measure on the shared time axis.
   const traceSvg = d3.select("#trace");
   const traceRoot = traceSvg.append("g");
-  let tx, tw = 0, panels = [];
+  let tx, tw = 0;
+  const metricGroup = document.getElementById("trace-metric");
+  metricGroup.addEventListener("change", () => drawTrace(store.get()));
   const PANELS = [
     { key: "rate", label: "Uses per 1,000 words", fmt: v => v.toFixed(1) },
     { key: "share", label: "Share of songs using it", fmt: v => pct(v * 100, 0) },
@@ -234,15 +241,18 @@ export function initWords(data, store, dialog) {
     const host = traceSvg.node().parentNode;
     tw = host.clientWidth;
     if (tw < 120) return;
-    const m = { l: 38, r: 46, t: 18 }, ph = 88, gap = 34;
-    const H2 = m.t + PANELS.length * ph + (PANELS.length - 1) * gap + 28;
+    const selectedMetric = metricGroup.querySelector("input:checked").value;
+    const p = PANELS.find(item => item.key === selectedMetric);
+    const m = { l: 38, r: 46, t: 20 }, ph = 145;
+    const H2 = m.t + ph + 28;
     traceSvg.attr("viewBox", `0 0 ${tw} ${H2}`).attr("width", tw).attr("height", H2);
     tx = d3.scaleLinear([years[0], years.at(-1)], [m.l, tw - m.r]);
     const word = state.word, series = seriesFor(word);
     const loveSeries = word !== LOVE ? seriesFor(LOVE) : null;
     const lenSeries = years.map(y => ({ year: y, est: yearOf(y).est, len: lex(y).len }));
     const title = document.getElementById("trace-title");
-    title.textContent = `${quote(word)}, ${years[0]}–${years.at(-1)}`;
+    title.textContent = `${p.key === "len" ? "Song length" : quote(word)}, ${years[0]}–${years.at(-1)}`;
+    document.getElementById("love-study").hidden = word !== LOVE || p.key !== "rate";
     traceRoot.selectAll("*").remove();
     if (!series) {
       traceRoot.append("text").attr("x", tw / 2).attr("y", 60).attr("text-anchor", "middle").attr("fill", COLORS.ink2)
@@ -250,29 +260,26 @@ export function initWords(data, store, dialog) {
       loadIndex().then(() => drawTrace(store.get()), () => {});
       return;
     }
-    panels = PANELS.map((p, i) => {
-      const top = m.t + i * (ph + gap);
-      const src = p.key === "len" ? lenSeries : series;
-      const vals = src.map(d => d[p.key]).concat(p.key === "rate" && loveSeries ? loveSeries.map(d => d.rate) : []);
-      const y = d3.scaleLinear([0, d3.max(vals) || 1], [top + ph, top + 4]).nice(3);
-      const g = traceRoot.append("g");
-      g.append("text").attr("class", "tr-label").attr("x", m.l - 34).attr("y", top - 6).text(p.label);
-      const ticks = y.ticks(3);
-      g.selectAll("line.gl").data(ticks).join("line").attr("class", "gl").attr("x1", m.l).attr("x2", tw - m.r).attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", COLORS.paper3);
-      g.selectAll("text.tk").data(ticks).join("text").attr("class", "tk").attr("x", m.l - 6).attr("y", d => y(d)).attr("dy", "0.32em").attr("text-anchor", "end")
-        .text(d => (p.key === "share" ? `${Math.round(d * 100)}%` : d));
-      const line = d3.line().x(d => tx(d.year)).y(d => y(d[p.key]));
-      if (p.key === "rate" && loveSeries) {
-        g.append("path").attr("d", line(loveSeries.filter(d => !d.est))).attr("fill", "none").attr("stroke", COLORS.loveRef).attr("stroke-width", 1.5);
-        const lastL = loveSeries.filter(d => !d.est).at(-1);
-        g.append("text").attr("class", "tr-ref").attr("x", tx(lastL.year) + 4).attr("y", y(lastL.rate)).attr("dy", "0.32em").text(shown(LOVE));
-      }
-      const color = p.key === "len" ? "#8f877b" : COLORS.ink;
-      g.append("path").attr("d", line(src.filter(d => !d.est))).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("stroke-linejoin", "round");
-      g.append("path").attr("d", line(src.slice(-2))).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("stroke-dasharray", "3 3");
-      return { ...p, y, src, g };
-    });
-    const axisY = m.t + PANELS.length * ph + (PANELS.length - 1) * gap + 4;
+    const top = m.t;
+    const src = p.key === "len" ? lenSeries : series;
+    const vals = src.map(d => d[p.key]).concat(p.key === "rate" && loveSeries ? loveSeries.map(d => d.rate) : []);
+    const y = d3.scaleLinear([0, d3.max(vals) || 1], [top + ph, top + 4]).nice(3);
+    const g = traceRoot.append("g");
+    g.append("text").attr("class", "tr-label").attr("x", m.l - 34).attr("y", top - 6).text(p.label);
+    const ticks = y.ticks(3);
+    g.selectAll("line.gl").data(ticks).join("line").attr("class", "gl").attr("x1", m.l).attr("x2", tw - m.r).attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", COLORS.paper3);
+    g.selectAll("text.tk").data(ticks).join("text").attr("class", "tk").attr("x", m.l - 6).attr("y", d => y(d)).attr("dy", "0.32em").attr("text-anchor", "end")
+      .text(d => (p.key === "share" ? `${Math.round(d * 100)}%` : d));
+    const line = d3.line().x(d => tx(d.year)).y(d => y(d[p.key]));
+    if (p.key === "rate" && loveSeries) {
+      g.append("path").attr("d", line(loveSeries.filter(d => !d.est))).attr("fill", "none").attr("stroke", COLORS.loveRef).attr("stroke-width", 1.5);
+      const lastL = loveSeries.filter(d => !d.est).at(-1);
+      g.append("text").attr("class", "tr-ref").attr("x", tx(lastL.year) + 4).attr("y", y(lastL.rate)).attr("dy", "0.32em").text(shown(LOVE));
+    }
+    const color = p.key === "len" ? "#8f877b" : COLORS.ink;
+    g.append("path").attr("d", line(src.filter(d => !d.est))).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("stroke-linejoin", "round");
+    g.append("path").attr("d", line(src.slice(-2))).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("stroke-dasharray", "3 3");
+    const axisY = m.t + ph + 4;
     traceRoot.append("g").attr("class", "axis").attr("transform", `translate(0,${axisY})`)
       .call(d3.axisBottom(tx).tickValues(years.filter(v => v % 10 === 0)).tickFormat(d3.format("d")).tickSizeOuter(0));
     const mark = traceRoot.append("g").attr("class", "tr-mark").attr("pointer-events", "none");
@@ -282,26 +289,29 @@ export function initWords(data, store, dialog) {
     function marker(g, yr, dashed) {
       g.selectAll("*").remove();
       g.append("line").attr("x1", tx(yr)).attr("x2", tx(yr)).attr("y1", m.t).attr("y2", axisY).attr("stroke", COLORS.ink).attr("stroke-dasharray", dashed ? "2 3" : null);
-      for (const p of panels) {
-        const d = p.src.find(v => v.year === yr);
-        g.append("circle").attr("cx", tx(yr)).attr("cy", p.y(d[p.key])).attr("r", 3.6)
-          .attr("fill", d.est ? COLORS.paper : COLORS.ink).attr("stroke", d.est ? COLORS.ink : COLORS.paper).attr("stroke-width", 1.5);
-        const right = tx(yr) > tw - m.r - 50;
-        g.append("text").attr("class", "tr-val").attr("x", tx(yr) + (right ? -6 : 6)).attr("y", p.y(d[p.key]) - 7)
-          .attr("text-anchor", right ? "end" : "start").text(p.fmt(d[p.key]));
-      }
+      const d = src.find(v => v.year === yr);
+      g.append("circle").attr("cx", tx(yr)).attr("cy", y(d[p.key])).attr("r", 3.6)
+        .attr("fill", d.est ? COLORS.paper : COLORS.ink).attr("stroke", d.est ? COLORS.ink : COLORS.paper).attr("stroke-width", 1.5);
+      const right = tx(yr) > tw - m.r - 50;
+      g.append("text").attr("class", "tr-val").attr("x", tx(yr) + (right ? -6 : 6)).attr("y", y(d[p.key]) - 7)
+        .attr("text-anchor", right ? "end" : "start").text(p.fmt(d[p.key]));
     }
     marker(mark, state.year, false);
     overlay.on("pointermove", evt => marker(hover, yearAt(evt), true))
       .on("pointerleave", () => hover.selectAll("*").remove())
       .on("click", evt => { stop(); store.set({ year: yearAt(evt) }); });
-    const pubS = series.filter(d => !d.est);
-    const peak = pubS.reduce((a, b) => (b.rate > a.rate ? b : a));
-    document.getElementById("trace-note").textContent =
-      `Peak: ${peak.rate.toFixed(1)} uses per 1,000 words in ${peak.year}. ` +
-      (loveSeries ? `Gray line: ${quote(LOVE)} for comparison. ` : "") +
-      "Each song counts equally, including songs that never use the word. Dashed: 2026 estimate.";
-    traceSvg.attr("aria-label", `${shown(word)} by year: uses per 1,000 words, share of songs using it, and median words per song. Selected ${state.year}.`);
+    const notes = document.getElementById("trace-note");
+    if (p.key === "rate") {
+      const peak = series.filter(d => !d.est).reduce((a, b) => b.rate > a.rate ? b : a);
+      notes.textContent = `Peak: ${p.fmt(peak.rate)} uses per 1,000 words in ${peak.year}. ` +
+        (loveSeries ? `Gray line: ${quote(LOVE)} for comparison. ` : "") + "Every song counts equally.";
+    } else {
+      notes.textContent = p.key === "len"
+        ? "Median lyric length across all eligible English songs in each year."
+        : "Each song counts once, however often it repeats the word.";
+    }
+    notes.append(" Dashed: 2026 estimate.");
+    traceSvg.attr("aria-label", `${p.label}${p.key === "len" ? "" : " for " + shown(word)}. Selected ${state.year}.`);
   }
 
   // ── Songs behind the word in the selected year ──
@@ -377,10 +387,9 @@ export function initWords(data, store, dialog) {
 
   // ── Table view ──
   const table = document.getElementById("words-table");
-  const tableSummary = document.getElementById("words-table-summary");
   function drawTable(state) {
     const yr = state.year;
-    tableSummary.textContent = `Table view: the 60 words of ${yearLabel(yr, yearOf(yr).est)}`;
+    document.getElementById("bubble-data-title").textContent = `Bubble data, ${yearLabel(yr, yearOf(yr).est)}`;
     table.replaceChildren(
       el("thead", {}, el("tr", {}, ...["Rank", "Word", "Songs using it", "Occurrences", "Uses per 1,000 words"].map(t => el("th", { scope: "col", text: t })))),
       el("tbody", {}, ...rows(yr).map(w => el("tr", {},
@@ -396,6 +405,9 @@ export function initWords(data, store, dialog) {
     prev.disabled = state.year === years[0];
     next.disabled = state.year === years.at(-1);
     drawBubbles(state, lastYear !== null && changed.has("year"));
+    if (changed.has("word") && metricGroup.querySelector('[value="len"]').checked) {
+      metricGroup.querySelector('[value="rate"]').checked = true;
+    }
     drawTrace(state);
     drawSongs(state);
     if (changed.has("year")) drawTable(state);
@@ -408,9 +420,13 @@ export function initWords(data, store, dialog) {
     if (w === lastW) return;
     lastW = w;
     x = null;
-    const s = store.get();
-    drawBubbles(s, false);
-    drawTrace(s);
-  }).observe(section);
+    drawBubbles(store.get(), false);
+  }).observe(bubbleSvg.node().parentNode);
+  let lastTraceWidth = 0;
+  new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width !== lastTraceWidth && width > 0) drawTrace(store.get());
+    lastTraceWidth = width;
+  }).observe(traceSvg.node().parentNode);
   return { seriesFor, loadIndex };
 }

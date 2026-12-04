@@ -1,12 +1,13 @@
 // Hit Atlas · boot, shared state and URL hash.
 import { loadAtlas, el, applyTheme } from "./core.js";
-import { initOpening, storyFacts } from "./opening.js";
-import { initHeart } from "./heart.js";
-import { createSongDialog } from "./dialog.js";
-import { initOrigins } from "./origins.js";
-import { initWords } from "./words.js";
-import { initKeywords } from "./keywords.js";
-import { initSound } from "./sound.js";
+import { initSidePanels, setSidePanel } from "./sidepanels.js";
+import { initOpening, storyFacts } from "./opening.js?v=guided-views";
+import { initHeart } from "./heart.js?v=side-views";
+import { createSongDialog } from "./dialog.js?v=disclosure-rows";
+import { initOrigins } from "./origins.js?v=side-views";
+import { initWords } from "./words.js?v=side-views";
+import { initKeywords } from "./keywords.js?v=side-views";
+import { initSound } from "./sound.js?v=guided-views";
 import { initShelf } from "./shelf.js";
 
 function createStore(initial) {
@@ -28,8 +29,24 @@ function hashYear(years) {
   return m && years.includes(+m[1]) ? +m[1] : null;
 }
 
-// README cards open a specific chart and, where applicable, its featured year.
-const showcaseTargets = ["#chart-crate", "#word-explorer", "#artist-map", "#sound-tiles"];
+function selectReadingView(button) {
+  for (const item of button.parentElement.querySelectorAll("button[aria-controls]")) {
+    const selected = item === button;
+    item.setAttribute("aria-pressed", String(selected));
+    document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
+  }
+}
+
+function revealLinkedTarget(target) {
+  if (!target) return;
+  const panel = target.closest(".reading-panel");
+  if (panel?.hidden) selectReadingView(document.querySelector(`.reading-views [aria-controls="${panel.id}"]`));
+  const side = target.closest(".side-panel");
+  if (side?.hidden) setSidePanel(side);
+  for (let node = target; node; node = node.parentElement) {
+    if (node instanceof HTMLDetailsElement) node.open = true;
+  }
+}
 
 // In-page links. Track 02 loads its genre words only as the reader nears them, which can push
 // later targets (Track 05, Data & method) down while a smooth scroll is under way. Once the
@@ -41,6 +58,7 @@ function keepLinksOnTarget() {
     if (!a || evt.defaultPrevented || evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
     const target = a.hash.length > 1 && document.getElementById(decodeURIComponent(a.hash.slice(1)));
     if (!target) return;
+    revealLinkedTarget(target);
     const t0 = performance.now();
     let cancelled = false, lastY = NaN, since = t0;
     const cancel = () => { cancelled = true; };
@@ -117,6 +135,44 @@ function initRail() {
   window.addEventListener("resize", schedule);
   new ResizeObserver(schedule).observe(document.querySelector("main"));
   mark();
+
+  const methods = document.getElementById("methods-panel");
+  const topic = document.getElementById("methods-topic");
+  const content = document.getElementById("methods-content");
+  const notes = document.getElementById("notes");
+  const topics = { opening: "m-opening", heart: "m-feelings", words: "m-words", origins: "m-origins", sound: "m-sound", shelf: "m-shelf" };
+  for (const note of notes.querySelectorAll(".note")) {
+    topic.add(new Option(note.querySelector("h3").textContent, note.id));
+  }
+  function showTopic() {
+    const note = document.getElementById(topic.value);
+    content.replaceChildren(...Array.from(note.children)
+      .filter(child => child.tagName !== "H3")
+      .map(child => child.cloneNode(true)));
+    for (const node of content.querySelectorAll("[id]")) node.removeAttribute("id");
+    for (const a of content.querySelectorAll("a")) {
+      a.target = "_blank";
+      a.rel = "noopener";
+    }
+    content.scrollTop = 0;
+  }
+  // Some coverage and source notes are filled in as the charts load.
+  const updatedNotes = new MutationObserver(showTopic);
+  topic.addEventListener("change", showTopic);
+  rail.querySelector(".rail-notes a").addEventListener("click", evt => {
+    if (evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
+    evt.preventDefault();
+    const current = links.find(a => a.hasAttribute("aria-current"));
+    topic.value = topics[current?.hash.slice(1)] || "m-data";
+    showTopic();
+    setOpen(false);
+    methods.showModal();
+    updatedNotes.observe(notes, { childList: true, subtree: true });
+  });
+  methods.addEventListener("close", () => {
+    updatedNotes.disconnect();
+    if (!wide.matches) toggle.focus({ preventScroll: true });
+  });
 }
 
 async function boot() {
@@ -145,12 +201,14 @@ async function boot() {
     },
   });
   initHeart(data, store, facts, dialog);
-  // The crate sits under Track 01's sticky controls, which wrap to two rows on mid-width screens.
-  // Their height lets links to the crate land just below them (#chart-crate in atlas.css).
-  const controls = document.querySelector("#heart .controls");
-  const measureControls = () => document.documentElement.style.setProperty("--controls-h", `${Math.ceil(controls.getBoundingClientRect().height)}px`);
+  // Each chapter's expanded heading sits below its filters, including when they wrap.
+  const controlBars = document.querySelectorAll(".chapter > .controls");
+  const measureControls = () => {
+    for (const bar of controlBars) bar.parentElement.style.setProperty("--controls-h", `${bar.offsetHeight}px`);
+  };
   measureControls();
-  new ResizeObserver(measureControls).observe(controls);
+  const barObserver = new ResizeObserver(measureControls);
+  for (const bar of controlBars) barObserver.observe(bar);
   const words = initWords(data, store, dialog);
   const keywords = initKeywords(data, store);
   initOrigins(data, world, store, dialog, target === "#artist-map" ? showcaseYear : null);
@@ -169,11 +227,12 @@ async function boot() {
     if (y) store.set({ year: y });
   });
   if (hashYear(years)) document.getElementById("heart").scrollIntoView();
-  if (showcaseTargets.includes(target)) {
-    // Chart rendering and font loading can move the anchor below its initial position.
+  const entry = document.getElementById(target.slice(1));
+  if (entry) {
+    // Fonts and the charts above a deep link can change where a chapter starts.
     document.fonts.ready.then(() => {
-      measureControls(); // fonts can rewrap the controls before the observer reports it
-      if (location.hash === target) document.querySelector(target).scrollIntoView({ behavior: "instant" });
+      measureControls();
+      if (location.hash === target) entry.scrollIntoView({ behavior: "instant" });
     });
   }
   keepLinksOnTarget();
@@ -183,6 +242,28 @@ async function boot() {
 function start() {
   applyTheme();
   initRail(); // works before the data arrives
+  initSidePanels();
+  // Closing a pinned heading should return to that heading in the shortened page.
+  document.addEventListener("click", evt => {
+    const control = evt.target.closest(".disclosure[open] > summary, .disc-btn[aria-expanded='true']");
+    if (!control) return;
+    const heading = control.closest(".disclosure-h") || control;
+    const top = heading.getBoundingClientRect().top;
+    if (heading.parentElement.getBoundingClientRect().top >= top - 2) return;
+    requestAnimationFrame(() => {
+      const shift = heading.getBoundingClientRect().top - top;
+      if (shift < -2) window.scrollBy({ top: shift, behavior: "instant" });
+    });
+  }, true);
+  for (const picker of document.querySelectorAll(".reading-views")) {
+    picker.addEventListener("click", evt => {
+      const button = evt.target.closest("button[aria-controls]");
+      if (button) selectReadingView(button);
+    });
+  }
+  const revealHash = () => revealLinkedTarget(document.getElementById(location.hash.slice(1)));
+  revealHash();
+  window.addEventListener("hashchange", revealHash);
   if (!window.d3) {
     document.body.prepend(el("p", { class: "load-error", text: "Could not load D3. Check that billboard-year-end/site/d3.min.js is present." }));
     return;
