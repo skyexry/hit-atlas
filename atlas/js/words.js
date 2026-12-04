@@ -1,6 +1,7 @@
 // Track 02 · The words. Annual word bubbles, a word's trace over time, and the songs behind it.
 import { COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
+import { gridRows } from "./more.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const INDEX_URL = "../billboard-year-end/data/lyric_term_index.json";
@@ -83,15 +84,15 @@ export function initWords(data, store, dialog) {
   // ── Copy ──
   const love = years.map(y => ({ y, est: yearOf(y).est, row: rows(y).find(w => w.term === LOVE), n: lex(y).n }));
   const pub = love.filter(d => !d.est);
-  const firstLove = pub[0], lastPub = pub.at(-1);
   const rank1 = pub.filter(d => d.row && d.row.rank === 1).length;
   const meanRate = (a, b) => d3.mean(pub.filter(d => d.y >= a && d.y <= b), d => d.row.rate);
-  const longest = pub.reduce((m, d) => (lex(d.y).len > lex(m.y).len ? d : m));
   document.getElementById("words-dek").replaceChildren(
-    `${quote(LOVE)} was the most-used word on ${rank1} of the ${pub.length} published year-end charts, setting aside common function words. `,
-    `It went from ${meanRate(1959, 1999).toFixed(1)} uses per 1,000 words in 1959–1999 to ${meanRate(2020, 2025).toFixed(1)} in 2020–2025, `,
-    `and from ${pct(firstLove.row.songs / firstLove.n * 100, 0)} of songs in ${firstLove.y} to ${pct(lastPub.row.songs / lastPub.n * 100, 0)} in ${lastPub.y}. `,
-    `Hits also got longer: the typical lyric ran ${Math.round(lex(firstLove.y).len)} words in ${firstLove.y} and ${Math.round(lex(longest.y).len)} in ${longest.y}.`);
+    "We’ve looked at what the lyrics express. Now let’s look at the words they use. ",
+    `Apart from common function words, ${quote(LOVE)} was the most-used word on ${rank1} of the ${pub.length} published charts, `,
+    `but songs say it less often: ${meanRate(1959, 1999).toFixed(1)} uses per 1,000 words on average in 1959–1999, ${meanRate(2020, 2025).toFixed(1)} in 2020–2025.`);
+  // Related research (Data & method): Brand et al. cover 1965–2015.
+  const rrLove = document.getElementById("rr-love");
+  if (rrLove) rrLove.textContent = `In Hit Atlas, the per-song rate went from ${meanRate(1965, 1969).toFixed(1)} uses per 1,000 words in 1965–1969 to ${meanRate(2011, 2015).toFixed(1)} in 2011–2015.`;
 
   // ── Controls ──
   const sel = document.getElementById("w-year");
@@ -206,9 +207,9 @@ export function initWords(data, store, dialog) {
     const inTop = nodes.some(isSel);
     document.getElementById("bubble-note").textContent =
       `${lex(yr).n} English lyrics that year. ` +
-      (inTop ? "" : `${quote(state.word)} is not among this year’s 60 words; its trace is on the right. `) +
-      (k < 1 ? "The swarm is compressed vertically to fit; horizontal positions are exact. " : "") +
-      "One racial slur is masked in the display; it is counted in the data.";
+      (inTop ? "" : `${quote(state.word)} is not among this year’s 60 words; its trend is on the right. `) +
+      (k < 1 ? "The swarm is squeezed vertically to fit; positions across are exact. " : "") +
+      (nodes.some(n => shown(n.term) !== n.term) ? "One racial slur is masked on screen and counted in the data." : "");
   }
   function bubbleTip(n, yr) {
     return [
@@ -304,14 +305,41 @@ export function initWords(data, store, dialog) {
   }
 
   // ── Songs behind the word in the selected year ──
+  // The heading opens and closes the list in place. Closed, it previews two rows (at least six
+  // songs); a list that fits in the preview keeps a plain heading.
   const list = document.getElementById("ws-list");
+  const wsTitle = document.getElementById("ws-title");
+  const discBtn = el("button", { type: "button", class: "disc-btn", "aria-controls": "ws-list" });
+  let songLabel = "", songTotal = 0, songsOpen = false;
+  const songPreview = () => Math.min(songTotal, Math.max(6, gridRows(list, 2)));
+  function paintSongs() {
+    const preview = songPreview();
+    const open = songsOpen || songTotal <= preview;
+    [...list.children].forEach((li, i) => { li.hidden = !open && i >= preview; });
+    if (songTotal <= preview) { wsTitle.replaceChildren(songLabel); return; }
+    discBtn.setAttribute("aria-expanded", String(songsOpen));
+    discBtn.replaceChildren(
+      el("span", { class: "disc-tri", "aria-hidden": "true" }),
+      el("span", { class: "disc-label", text: songLabel }),
+      el("span", { class: "disc-count", text: songsOpen ? `All ${songTotal} songs` : `${preview} of ${songTotal} songs` }));
+    if (discBtn.parentNode !== wsTitle) wsTitle.replaceChildren(discBtn); // keeps focus on the button
+  }
+  discBtn.addEventListener("click", () => { songsOpen = !songsOpen; paintSongs(); });
+  let listW = 0;
+  new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
+    if (w !== listW) { listW = w; paintSongs(); }
+  }).observe(list);
   function drawSongs(state) {
     const word = state.word, yr = state.year, series = seriesFor(word);
-    document.getElementById("ws-title").textContent = `Songs that say ${quote(word)} in ${yearLabel(yr, yearOf(yr).est)}`;
+    songLabel = `Songs that say ${quote(word)} in ${yearLabel(yr, yearOf(yr).est)}`;
+    songsOpen = false; // a new year or word starts closed again
     const sub = document.getElementById("ws-sub");
     if (!series || !index) {
       sub.textContent = "The song list appears once the word index has loaded.";
       list.replaceChildren();
+      songTotal = 0;
+      paintSongs();
       if (!index) loadIndex().then(() => drawSongs(store.get()), () => {});
       return;
     }
@@ -343,6 +371,8 @@ export function initWords(data, store, dialog) {
       btn.addEventListener("click", () => dialog.open(h.e, entries, { source: "words" }));
       return el("li", {}, btn);
     }));
+    songTotal = hits.length;
+    paintSongs();
   }
 
   // ── Table view ──

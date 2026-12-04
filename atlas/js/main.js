@@ -63,6 +63,62 @@ function keepLinksOnTarget() {
   });
 }
 
+// The chapter rail: always beside the page on wide screens, and a drawer behind the Tracks button
+// on narrow ones. Either way it marks the chapter being read.
+function initRail() {
+  const rail = document.getElementById("rail");
+  const toggle = document.getElementById("rail-toggle");
+  if (!rail || !toggle) return;
+  const links = [...rail.querySelectorAll('a[href^="#"]')];
+  const sections = links.map(a => document.getElementById(a.hash.slice(1)));
+  const wide = window.matchMedia("(min-width: 1100px)");
+  const isOpen = () => rail.classList.contains("is-open");
+  function setOpen(open, returnFocus = true) {
+    if (wide.matches) open = false;
+    if (open === isOpen()) return;
+    rail.classList.toggle("is-open", open);
+    document.body.classList.toggle("menu-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const current = rail.querySelector('a[aria-current="true"]') || links[0];
+      requestAnimationFrame(() => current.focus({ preventScroll: true }));
+    } else if (returnFocus && rail.contains(document.activeElement)) toggle.focus();
+  }
+  toggle.addEventListener("click", () => setOpen(!isOpen()));
+  document.addEventListener("keydown", evt => {
+    if (evt.key === "Escape" && isOpen()) { evt.preventDefault(); setOpen(false); toggle.focus(); }
+  });
+  document.addEventListener("pointerdown", evt => {
+    if (isOpen() && !rail.contains(evt.target) && !toggle.contains(evt.target)) setOpen(false, false);
+  });
+  rail.addEventListener("focusout", evt => {
+    const next = evt.relatedTarget;
+    if (isOpen() && next && !rail.contains(next) && next !== toggle) setOpen(false, false);
+  });
+  rail.addEventListener("click", evt => { if (evt.target.closest("a")) setOpen(false, false); });
+  wide.addEventListener("change", () => setOpen(false, false));
+
+  // The current chapter is the last one whose top has passed a line a third of the way down the
+  // page; at the very bottom, the last one.
+  let raf = null;
+  function mark() {
+    raf = null;
+    const head = document.querySelector(".masthead").getBoundingClientRect().height;
+    const line = head + (window.innerHeight - head) * 0.33;
+    const root = document.documentElement;
+    const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+    let n = 0;
+    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top <= line) n = i; });
+    if (atEnd) n = sections.length - 1;
+    links.forEach((a, i) => (i === n ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+  }
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(mark); };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  new ResizeObserver(schedule).observe(document.querySelector("main"));
+  mark();
+}
+
 async function boot() {
   const [data, world] = await Promise.all([
     loadAtlas("data/atlas.json"),
@@ -81,7 +137,11 @@ async function boot() {
     dialog,
     onPickYear(year) {
       store.set({ year });
-      document.getElementById("heart").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      // Land with Track 01's top rule right under the masthead, so none of the Intro's readout shows
+      // above it. Computed here rather than left to scroll-margin, so it holds in every browser.
+      const head = document.querySelector(".masthead").getBoundingClientRect().height;
+      const top = document.getElementById("heart").getBoundingClientRect().top + window.scrollY - head;
+      window.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     },
   });
   initHeart(data, store, facts, dialog);
@@ -122,6 +182,7 @@ async function boot() {
 
 function start() {
   applyTheme();
+  initRail(); // works before the data arrives
   if (!window.d3) {
     document.body.prepend(el("p", { class: "load-error", text: "Could not load D3. Check that billboard-year-end/site/d3.min.js is present." }));
     return;

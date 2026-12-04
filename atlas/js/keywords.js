@@ -43,7 +43,7 @@ export function initKeywords(data, store) {
 
   function render(state) {
     const year = state.year;
-    scopeBtns[0].textContent = yearLabel(year, data.yearMap.get(year).est);
+    scopeBtns[0].textContent = data.yearMap.get(year).est ? `${year} estimate` : `${year} chart`;
     for (const b of scopeBtns) b.setAttribute("aria-pressed", String(b.dataset.scope === scope));
     if (!kw) return;
     const period = kw.periods[periodKey(state)];
@@ -65,7 +65,7 @@ export function initKeywords(data, store) {
     const grp = period[genre];
     const tf = grp.tfidf.map(([term, songs, occ, rate, score]) => ({ term, songs, occ, rate: rate / 1000, score: score / 1e6 }));
     const fr = grp.freq.map(([term, songs, occ, rate]) => ({ term, songs, occ, rate: rate / 1000 }));
-    const inFreq = new Set(fr.map(d => d.term)), inTf = new Set(tf.map(d => d.term));
+    const inFreq = new Set(fr.map(d => d.term));
     const both = tf.filter(d => inFreq.has(d.term)).length;
     const color = GENRE_COLOR[genreBucket(genre)];
 
@@ -77,17 +77,15 @@ export function initKeywords(data, store) {
 
     const rowsFor = (kind, rows) => {
       const max = kind === "tfidf" ? rows[0]?.score : rows[0]?.rate;
-      const sole = kind === "tfidf" ? d => !inFreq.has(d.term) : d => !inTf.has(d.term);
       return rows.map((d, i) => {
         const value = kind === "tfidf" ? d.score : d.rate;
-        const mark = sole(d) ? (kind === "tfidf" ? "◆" : "○") : "";
         const b = el("button", {
           type: "button", "data-term": d.term, "aria-current": String(state.word === d.term),
-          "aria-label": `${i + 1}. ${shown(d.term)}${mark === "◆" ? ", not among the most-used words" : mark === "○" ? ", common across genres" : ""}: ` +
-            (kind === "tfidf" ? `TF-IDF ${value.toFixed(4)}, ` : `${value.toFixed(1)} uses per 1,000 words, `) + `in ${d.songs} of ${grp.n} songs. Select to trace it.`,
+          "aria-label": `${i + 1}. ${shown(d.term)}: ` +
+            (kind === "tfidf" ? `TF-IDF score ${value.toFixed(4)}, ` : `${value.toFixed(1)} uses per 1,000 words, `) + `in ${d.songs} of ${grp.n} songs. Select to trace it.`,
         },
           el("span", { class: "r", text: String(i + 1) }),
-          el("span", { class: "w" }, shown(d.term), mark ? el("span", { class: "mk", "aria-hidden": "true", text: ` ${mark}` }) : null),
+          el("span", { class: "w", text: shown(d.term) }),
           el("span", { class: "track", "aria-hidden": "true" }, el("span", { class: "bar", style: `width:${(value / max) * 100}%;background:${color}` })),
           el("span", { class: "v", text: kind === "tfidf" ? `${d.songs} songs` : value.toFixed(1) }));
         b.addEventListener("click", () => store.set({ word: d.term }));
@@ -107,9 +105,8 @@ export function initKeywords(data, store) {
     lists.tfidf.replaceChildren(...rowsFor("tfidf", tf));
     lists.freq.replaceChildren(...rowsFor("freq", fr));
     for (const ol of Object.values(lists)) rove(ol, state.word);
-    note.textContent = scope === "all"
-      ? "Pooled across the 67 published year-end charts; a song that charted in two years counts once. 2026 is left out because it is an estimate."
-      : "Within one year, TF-IDF compares the genres charting that year, so a genre with few songs can rank one song’s words highly.";
+    note.textContent = scope === "all" ? "All published charts leaves out the 2026 estimate." : "";
+    note.hidden = !note.textContent;
   }
 
   // Each list is one tab stop; arrow keys move within it.

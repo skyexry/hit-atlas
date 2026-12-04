@@ -7,11 +7,11 @@ These tables describe emotions expressed in lyrics from the U.S. Billboard Year-
 | Measure | Coverage |
 |---|---:|
 | Song records with segment annotations | 6,301 / 6,451 |
-| Chart entries linked to an annotated song | 6,648 / 6,801 |
+| Chart entries covered by an annotation, including verified recording reuse | 6,649 / 6,801 |
 | Annotated lyric segments | 53,950 |
 | Segments flagged for sarcasm | 1,765 |
 
-The 150 song records without annotations include 44 instrumentals, 41 missing lyrics, 41 matches awaiting review, and 24 compound singles. The emotion analysis includes two supplemental transcripts from the [Melo 2024 lyric collection](https://github.com/tmelo-uea/billboard-hot100-lyrics/blob/main/billboard-year-end-2024-lyrics.csv), matched by rank, title, and artist. Their sources are recorded in the segment tables. The [core lyrics table](../README.md#csv-data-dictionary) retains its own coverage and match statuses.
+Of the 150 song records without their own annotations, one reuses annotations from the same recording. The remaining 149 include 44 instrumentals, 40 missing lyrics, 41 matches awaiting review, and 24 compound singles. The emotion analysis includes two supplemental transcripts from the [Melo 2024 lyric collection](https://github.com/tmelo-uea/billboard-hot100-lyrics/blob/main/billboard-year-end-2024-lyrics.csv), matched by rank, title, and artist. Their sources are recorded in the segment tables. The [core lyrics table](../README.md#csv-data-dictionary) retains its own coverage and match statuses.
 
 ## Data tables
 
@@ -20,8 +20,9 @@ The 150 song records without annotations include 44 instrumentals, 41 missing ly
 | File | Unit and size | Contents and use |
 |---|---|---|
 | [segment_emotions.csv](segment_emotions.csv) | One lyric segment per song record. **53,950** | Start and end positions, section labels and markers, Astra's primary and secondary labels, four-category display fields, sarcasm flags, short rationales where available, and lyric provenance. Use for song timelines and for aggregation by chart year or genre. |
-| [song_status.csv](song_status.csv) | One song record. **6,451** | Chart years, chart entry count, core lyric status, annotation status, provenance, and segment counts. Use to show coverage and identify songs that lack usable lyrics. |
-| [song_emotion_summary.csv](song_emotion_summary.csv) | One annotated song. **6,301** | Segment count, lyric span percentages for joy, love, sadness, anger, outside the four categories, and insufficient evidence. Sarcasm has separate count and span fields. Join by `song_id` for custom groups. |
+| [song_status.csv](song_status.csv) | One song record. **6,451** | Chart years, chart entry count, core lyric status, original annotation status, provenance, and segment counts. For effective chart coverage, use the annual coverage table or apply the recording reuse table. |
+| [recording_reuse.csv](recording_reuse.csv) | One verified reuse relationship | Maps an unannotated chart song ID to an existing annotation source. Matching ISRC, Spotify track and ReccoBeats IDs are checked at build time. Join to the original segments by `annotation_song_id`. |
+| [song_emotion_summary.csv](song_emotion_summary.csv) | One covered chart song ID. **6,302** | Segment count, lyric span percentages for joy, love, sadness, anger, outside the four categories, and insufficient evidence. Sarcasm has separate count and span fields. Join by `song_id` for custom groups. |
 | [annual_emotion_summary.csv](annual_emotion_summary.csv) | One full chart year. **68** | Equal-weight averages of song-level shares for all annotated songs on each chart, with total and annotated song counts. The estimated 2026 chart retains its `chart_kind`. |
 
 [Download the full segment CSV](segment_emotions.csv?raw=1) to work with all 53,950 rows.

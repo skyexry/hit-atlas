@@ -135,6 +135,17 @@ export async function loadAtlas(url) {
     return song;
   });
 
+  const songsById = new Map(songs.map(song => [song.id, song]));
+  raw.songs.forEach((record, i) => {
+    if (!record.annotationSourceId) return;
+    const source = songsById.get(record.annotationSourceId);
+    if (!source?.segments) throw new Error(`Missing annotation source for ${record.id}`);
+    Object.assign(songs[i], {
+      annotationSourceId: source.id, segments: source.segments,
+      shares: source.shares, main: source.main, sarcasm: source.sarcasm,
+    });
+  });
+
   const years = raw.years.map(y => ({
     year: y.y, est: y.est, songs: y.songs, annotated: y.ann, entries: y.entries,
     annotatedEntries: y.annEntries, gaps: y.gaps, shares: y.s, sarcasm: y.sarcasm,
@@ -162,7 +173,7 @@ export async function loadAtlas(url) {
   return {
     meta, songs, years, entries, artists,
     yearMap: new Map(years.map(y => [y.year, y])),
-    segmentCount: songs.reduce((t, s) => t + (s.segments ? s.segments.length : 0), 0),
+    segmentCount: raw.songs.reduce((total, song) => total + (song.e?.length || 0), 0),
   };
 }
 

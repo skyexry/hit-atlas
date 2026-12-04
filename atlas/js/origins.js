@@ -77,7 +77,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   const all = periodStats(data, first, last);
   const facts = originFacts(yearly, all);
   const factsW = originFacts(yearlyW, all);
-  writeDek(facts, all);
+  writeDek(facts, all, yearly);
 
   const ERAS = [
     { id: "all", label: "All years", from: first, to: last },
@@ -184,6 +184,11 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       ? `Britain’s high is ${peakA.year} under both counts.`
       : `By entries, ${peakW.year} (${pct(ukW(peakW) * 100)}) edges ${peakA.year} (${pct(ukW(peakA) * 100)}), Britain’s high by artists (${pct(ukA(peakA) * 100)}).`;
     const named = gap.repeatsGB.slice(0, 2).map((r, i) => `${r.artist.name} (${r.entries.length}${i ? "" : " entries"})`).join(" and ");
+    const gapNote = document.getElementById("origins-gap-note");
+    if (gapNote) {
+      gapNote.textContent = `The two counts part most in ${gap.year}, when ${named} lift Britain from ${pct(ukA(gap) * 100, 0)} of artists to ${pct(ukW(gap) * 100, 0)} of entries. ` +
+        `${peakNote} They differ by 3 points or more in ${apart} of ${pub.length} years.`;
+    }
     function describe() {
       const f = factsNow();
       const entries = measure === "entries";
@@ -192,8 +197,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         ? "Artists from outside the U.S., share of each year’s chart entries"
         : "Artists from outside the U.S., share of each year’s credited artists";
       document.getElementById("strip-note").textContent = entries
-        ? `Each chart entry counts once, split across its credited artists, so an act with several hits counts several times. The counts part most in ${gap.year}, when ${named} lift Britain from ${pct(ukA(gap) * 100, 0)} of artists to ${pct(ukW(gap) * 100, 0)} of entries. ${peakNote} The two counts differ by 3 points or more in ${apart} of ${pub.length} years.`
-        : `Each credited artist counts once a year, however many hits they had. Switch to chart entries to weight artists by their hits.`;
+        ? "Each chart entry counts once, split across its credited artists, so an act with several hits counts several times."
+        : "Each credited artist counts once a year, however many hits they had.";
       document.getElementById("origin-strip-desc").textContent =
         `Bar chart of the share of each year's ${entries ? "chart entries (split across credited artists)" : "credited artists"} with a documented origin outside the United States, ${first} to ${last}. ` +
         `The share peaked at ${pct(f.peak.share * 100, 0)} in ${f.peak.year}; Britain accounts for most of it in nearly every year. Use the era buttons or the From and To menus to choose years.`;
@@ -395,7 +400,6 @@ export function initOrigins(data, world, store, dialog, initialYear) {
           return el("span", { class: "ml-item" }, s2, String(v));
         }),
         el("span", { class: "ml-note", text: stats.unknown ? `${stats.unknown} artist${stats.unknown > 1 ? "s" : ""} with no documented origin ${stats.unknown > 1 ? "are" : "is"} not mapped.` : "Every artist in this period has a documented origin." }),
-        el("span", { class: "ml-note", text: "Barbados, the Isle of Man, Singapore and St. Vincent are too small for the basemap; their records sit at their coordinates." }),
       );
     }
     return { update, resize: layout, init: layout() };
@@ -579,19 +583,28 @@ function originFacts(yearly, all) {
   }
   const us = all.byOrigin.get("US").artists.length, uk = all.byOrigin.get("GB").artists.length;
   return {
-    peak: { year: peak.year, share: share(peak), uk: peak.uk / peak.known, ukCount: peak.uk, known: peak.known },
+    peak: { year: peak.year, share: share(peak), uk: peak.uk / peak.known, ukCount: peak.uk, outside: peak.uk + peak.elsewhere, known: peak.known },
     low: best,
     usShare: us / all.known, ukCount: uk, foreign: all.known - us, originCount: all.origins.length,
   };
 }
 
-function writeDek(f, all) {
+// One lead finding. Every share uses the artists with a documented origin as its denominator.
+function writeDek(f, all, yearly) {
   const dek = document.getElementById("origins-dek");
-  const fraction = f.usShare >= 0.74 && f.usShare < 0.77 ? "Three of every four" : pct(f.usShare * 100, 0);
+  const fraction = f.usShare >= 0.74 && f.usShare < 0.77 ? "Three of every four" : `${pct(f.usShare * 100, 0)} of`;
   dek.replaceChildren(
-    `${fraction} credited artists since ${all.from} were born or formed in the U.S. (${pct(f.usShare * 100)}). `,
-    `The rest came from ${f.originCount - 1} other origins, but Britain alone supplied ${f.ukCount} of those ${f.foreign}. `,
-    `Outsiders peaked in ${f.peak.year}, at ${pct(f.peak.share * 100, 0)} of the chart’s artists (${pct(f.peak.uk * 100, 0)} British), then faded to under ${underPct(f.low.max)}% for ${f.low.to - f.low.from + 1} straight years (${f.low.from}–${f.low.to}).`);
+    `${fraction} credited artists with a documented origin since ${all.from} were born or formed in the U.S. `,
+    `The chart was least American in ${f.peak.year}, when `, el("b", { text: `${f.peak.outside} of its ${f.peak.known}` }),
+    ` artists with a known origin came from elsewhere, ${f.peak.ukCount} of them from Britain.`);
+  // Related research (Data & method): the peak beside the first British Invasion's high.
+  const rr = document.getElementById("rr-origins");
+  const share = d => (d.uk + d.elsewhere) / d.known;
+  const invasion = yearly.filter(d => !d.est && d.year >= 1964 && d.year <= 1969).reduce((m, d) => (!m || share(d) > share(m) ? d : m), null);
+  if (rr && invasion) {
+    rr.textContent = `In Hit Atlas, the share of artists from outside the U.S. peaks in ${f.peak.year} (${f.peak.outside} of ${f.peak.known} with a known origin, ${f.peak.ukCount} from the U.K.), ` +
+      `above the British Invasion high of ${invasion.year} (${invasion.uk + invasion.elsewhere} of ${invasion.known}, ${invasion.uk} from the U.K.).`;
+  }
 }
 
 // ── Geometry helpers ────────────────────────────────────────────────────

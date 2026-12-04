@@ -60,7 +60,7 @@ The historical and 2024–2026 lyric tables share the same fields after UTF-8 BO
 
 ## Lyric emotion annotations, 1959–2026
 
-The [emotion tables](emotion/README.md#data-tables) contain **53,950 segments for 6,301 song records**, covering **6,648 of 6,801 chart entries**. They include two supplemental lyric matches used for emotion analysis, so coverage is slightly higher than in the core lyrics table. The full-corpus annotations and the 2021–2025 top-ten summaries support [song timelines and year comparisons](emotion/README.md#visualization-uses).
+The [emotion tables](emotion/README.md#data-tables) contain **53,950 segments for 6,301 song records**, covering **6,649 of 6,801 chart entries** after verified recording reuse. Two supplemental lyric matches and one shared recording annotation contribute to emotion coverage beyond the core lyrics table. The full-corpus annotations and the 2021–2025 top-ten summaries support [song timelines and year comparisons](emotion/README.md#visualization-uses).
 
 ## CSV data dictionary
 

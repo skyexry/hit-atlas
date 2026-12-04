@@ -10,6 +10,10 @@ The 2025 and 2026 entries for Golden share ISRC QZ8BZ2513510, Spotify track 5Cp7
 
 The public dialog loads segment metadata. It displays text only when a local lyric fixture aligns to segment positions. Public segment metadata alone is insufficient to recover a transcript. Two 2024 rows, Lovin on Me and Million Dollar Baby, have 14 and 9 pilot-reused annotation segments respectively despite unavailable extension transcripts.
 
+## Verified emotion reuse for Golden
+
+The emotion build now uses [recording_reuse.csv](../data/emotion/recording_reuse.csv) to resolve the 2025 chart ID to the 10 segments already annotated under the 2026 ID. Both chart rows and their original core-lyrics statuses are retained. The 2025 emotion coverage rises from 91 to 92 entries, with Joy at 22.66% and Love at 21.83%. The multi-year audio view groups these appearances as one recording. The audit coverage figures above refer to the original core lyrics snapshot.
+
 ## 2024 pilot transcript provenance
 
 The two pilot annotations use the [Melo 2024 CSV at the audited revision](https://github.com/tmelo-uea/billboard-hot100-lyrics/blob/fd81d096e96f5d8c62cb18440f92540b614a876c/billboard-year-end-2024-lyrics.csv). The rank, title and artist match for both entries. Reading the CSV with its original line breaks and running `song_locations` in [score_lyric_sections.py](../scripts/score_lyric_sections.py) reproduces every section number, chunk number, section label, marker, and start and end percentage in both the [pilot table](../data/emotion/top10_2021-2025_segments.csv) and the [full segment table](../data/emotion/segment_emotions.csv).

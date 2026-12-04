@@ -5,19 +5,28 @@ import { listenLink } from "./listen.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const FIRST_YEAR = 2021; // audio coverage is dense from here on (92% of entries matched)
+// `scale` names the axis; `desc` says what the number means. All six are audio-model estimates for the
+// matched recording, not measurements of how listeners feel.
 const FEATURES = [
-  { key: "valence", label: "Valence", low: "sounds sadder", high: "sounds happier", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1] },
-  { key: "energy", label: "Energy", low: "calmer", high: "more intense", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1] },
-  { key: "danceability", label: "Danceability", low: "harder to dance to", high: "easier to dance to", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1] },
-  { key: "acousticness", label: "Acousticness", low: "electronic, produced", high: "acoustic", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1] },
-  { key: "tempo", label: "Tempo", low: "slower", high: "faster", mid: null, fmt: v => String(Math.round(v)), unit: " BPM" },
-  { key: "loudness", label: "Loudness", low: "quieter master", high: "louder master", mid: null, fmt: v => v.toFixed(1), unit: " dB" },
+  { key: "valence", label: "Valence", adj: "positive-sounding", low: "sounds sadder", high: "sounds happier", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1],
+    scale: "0–1 model score", desc: "Valence is a 0–1 score for how positive the recording sounds: near 0 sounds sad or tense, near 1 sounds happy." },
+  { key: "energy", label: "Energy", adj: "energetic", low: "calmer", high: "more intense", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1],
+    scale: "0–1 model score", desc: "Energy is a 0–1 score for intensity and activity: near 0 calm, near 1 intense." },
+  { key: "danceability", label: "Danceability", adj: "danceable", low: "harder to dance to", high: "easier to dance to", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1],
+    scale: "0–1 model score", desc: "Danceability is a 0–1 score for how easy the track is to dance to, from its tempo, rhythm, and beat strength." },
+  { key: "acousticness", label: "Acousticness", adj: "acoustic", low: "electronic, produced", high: "acoustic", mid: 0.5, fmt: v => v.toFixed(2), unit: "", fixed: [0, 1],
+    scale: "0–1 model score", desc: "Acousticness is a 0–1 score for how likely the recording is acoustic rather than electronic or heavily produced." },
+  { key: "tempo", label: "Tempo", low: "slower", high: "faster", mid: null, fmt: v => String(Math.round(v)), unit: " BPM",
+    scale: "beats per minute", desc: "Tempo is the estimated speed of the beat, in beats per minute (BPM)." },
+  { key: "loudness", label: "Loudness", low: "quieter master", high: "louder master", mid: null, fmt: v => v.toFixed(1).replace("-", "−"), unit: " dB",
+    scale: "decibels", desc: "Loudness is the master’s average level in decibels (dB); values closer to 0 are louder." },
 ];
 const FEATURE = Object.fromEntries(FEATURES.map(f => [f.key, f]));
 const FEELING_ROWS = ["love", "joy", "sadness", "anger", "outside", "insufficient"];
 const GENRE_ROWS = [...NAMED_GENRES, "Other"];
 const I = k => FEELING[k].index;
 const sadAngry = s => s.shares[I("sadness")] + s.shares[I("anger")];
+const LAST_CHRISTMAS = "S_ada74d559d01dd80"; // Wham!, “Last Christmas”: the chapter's opening example
 const joyLove = s => s.shares[I("joy")] + s.shares[I("love")];
 
 function pearson(a, b) {
@@ -30,7 +39,8 @@ function pearson(a, b) {
 export function initSound(data, store, dialog) {
   const years = data.years.map(y => y.year).filter(y => y >= FIRST_YEAR);
   const last = years.at(-1);
-  const state = { range: "all", feature: "valence", group: "feeling" };
+  // view: "summary" compares each group's median and middle half; "songs" shows every song as a dot.
+  const state = { range: "all", feature: "valence", group: "feeling", view: "summary" };
   const yearOf = y => data.yearMap.get(y);
 
   // Songs with matched audio and annotated lyrics. Across several years a song appears once,
@@ -40,8 +50,9 @@ export function initSound(data, store, dialog) {
     for (const y of range === "all" ? years : [range]) {
       for (const e of data.entries.get(y)) {
         if (!e.audio || !e.song.shares) continue;
-        const prev = pick.get(e.song.id);
-        if (!prev || e.rank < prev.rank || (e.rank === prev.rank && e.year < prev.year)) pick.set(e.song.id, e);
+        const recording = range === "all" ? e.song.annotationSourceId || e.song.id : e.song.id;
+        const prev = pick.get(recording);
+        if (!prev || e.rank < prev.rank || (e.rank === prev.rank && e.year < prev.year)) pick.set(recording, e);
       }
     }
     return [...pick.values()];
@@ -53,8 +64,10 @@ export function initSound(data, store, dialog) {
     return { matched, entries, withLyrics };
   }
   const rangeLabel = r => (r === "all" ? `${years[0]}–${yearLabel(last, yearOf(last).est)}` : yearLabel(r, yearOf(r).est));
+  // The same range in a sentence: "From 2021 through the 2026 estimate", "In the 2026 estimate", "In 2023".
+  const inRange = r => (r === "all" ? `From ${years[0]} through the ${last} estimate` : yearOf(r).est ? `In the ${r} estimate` : `In ${r}`);
 
-  // ── Stat tiles and copy ──
+  // ── Facts and copy ──
   function facts(list) {
     const sad = list.filter(e => sadAngry(e.song) >= 50), happy = list.filter(e => joyLove(e.song) >= 50);
     const bright = l => l.filter(e => e.audio.valence > 0.5).length;
@@ -67,21 +80,86 @@ export function initSound(data, store, dialog) {
     }
     return { sad, happy, sadBright: bright(sad), happyBright: bright(happy), best, n: list.length };
   }
-  const allFacts = facts(songsFor("all"));
+  const allSongs = songsFor("all");
+  const allFacts = facts(allSongs);
+  const share = (k, n) => (n ? pct(k / n * 100, 0) : "–");
+  // One example, then one finding. Valence is defined here, once, at its first mention.
+  const example = allSongs.find(e => e.song.id === LAST_CHRISTMAS)
+    || allFacts.sad.slice().sort((a, b) => b.audio.valence - a.audio.valence)[0];
   document.getElementById("sound-dek").replaceChildren(
-    `Of the ${allFacts.sad.length} sampled hits from ${years[0]} through the ${last} estimate with at least half their lyric text labeled sad or angry by Astra, `,
-    el("b", { text: pct(allFacts.sadBright / allFacts.sad.length * 100, 0) }),
-    ` score above 0.5 on ReccoBeats valence, a model estimate of how positive the music sounds. `,
-    `The strongest of the correlations we tested is ${FEELING[allFacts.best.k].label.toLowerCase()} and ${FEATURE[allFacts.best.f].label.toLowerCase()}, and even that is weak (r = ${allFacts.best.r.toFixed(2)}).`);
-  const tiles = document.getElementById("sound-tiles");
-  function drawTiles(f, range) {
-    tiles.replaceChildren(
-      el("div", { class: "tile-stat" }, el("p", { class: "ts-value", text: pct(f.sad.length ? f.sadBright / f.sad.length * 100 : 0, 0) }),
-        el("p", { class: "ts-label", text: `of the ${f.sad.length} hits with at least half their lyric text labeled sad or angry score above 0.5 on valence` })),
-      el("div", { class: "tile-stat" }, el("p", { class: "ts-value", text: pct(f.happy.length ? f.happyBright / f.happy.length * 100 : 0, 0) }),
-        el("p", { class: "ts-label", text: `of the ${f.happy.length} hits with at least half their lyric text labeled joyful or loving score above 0.5 on valence` })),
-      el("div", { class: "tile-stat" }, el("p", { class: "ts-value", text: `r = ${f.best.r >= 0 ? "+" : "−"}${Math.abs(f.best.r).toFixed(2)}` }),
-        el("p", { class: "ts-label", text: `${FEELING[f.best.k].label} in the lyrics vs ${FEATURE[f.best.f].label.toLowerCase()}: the strongest correlation tested, ${rangeLabel(range)}` })));
+    `“${example.title}” (${example.artist}) has lyrics that are `, el("b", { text: `${pct(sadAngry(example.song), 0)} sad or angry` }),
+    `, yet its recording scores `, el("b", { text: example.audio.valence.toFixed(2) }),
+    ` on valence, ReccoBeats’ 0–1 estimate of how positive a recording sounds. Sad words often come with bright sound: `,
+    el("b", { text: share(allFacts.sadBright, allFacts.sad.length) }),
+    ` of the mostly sad or angry hits from ${years[0]} through the ${last} estimate score above 0.5, against `,
+    el("b", { text: share(allFacts.happyBright, allFacts.happy.length) }), " of the mostly joyful or loving ones.");
+
+  // Data & method: coverage of the whole range, and the related-research comparison.
+  const cAll = coverage("all"), est = yearOf(last);
+  const mCov = document.getElementById("m-sound-coverage");
+  if (mCov) {
+    mCov.textContent = `ReccoBeats matched audio for ${cAll.matched} of the ${cAll.entries} chart entries from ${years[0]} through the ${last} estimate, and ${cAll.withLyrics} of those also have annotated lyrics.` +
+      (est.est && est.audio ? ` The estimate matched ${est.audio.matched} of its ${est.entries} entries.` : "");
+  }
+  const rrSound = document.getElementById("rr-sound");
+  if (rrSound) {
+    rrSound.textContent = `Hit Atlas compares two separate model outputs, Astra’s lyric labels and ReccoBeats’ audio estimates, and finds them only weakly related: the strongest of 16 correlations across its ${allFacts.n} songs is r = ${allFacts.best.r.toFixed(2)}.`;
+  }
+
+  // ── The headline comparison: share of each group above 0.5 valence, recomputed for the chosen years ──
+  const compareHost = document.getElementById("compare-rows");
+  function drawCompare(fx, list) {
+    const rows = [
+      { label: "Mostly sad or angry lyrics", keys: ["sadness", "anger"], group: fx.sad, bright: fx.sadBright },
+      { label: "Mostly joyful or loving lyrics", keys: ["joy", "love"], group: fx.happy, bright: fx.happyBright },
+    ];
+    compareHost.replaceChildren(...rows.map(r => {
+      const n = r.group.length, p = n ? r.bright / n * 100 : 0;
+      return el("div", { class: "cmp-row" },
+        el("div", { class: "cmp-label" },
+          el("span", { class: "cmp-swatch", "aria-hidden": "true" }, ...r.keys.map(k => el("i", { style: `background:${FEELING[k].color}` }))),
+          el("span", {}, r.label, n < MIN_N ? el("small", { class: "cmp-few", text: n ? "Few songs: read with care" : "No songs in this selection" }) : null)),
+        el("div", { class: "cmp-track", role: "img", "aria-label": n ? `${pct(p, 0)}: ${r.bright} of ${n} songs score above 0.5` : "No songs" },
+          el("span", { class: "cmp-bar", style: `width:${p}%` }), el("span", { class: "cmp-half" })),
+        el("div", { class: "cmp-val" }, el("b", { text: n ? pct(p, 0) : "–" }), `${r.bright} of ${n} songs`));
+    }), el("div", { class: "cmp-axis", "aria-hidden": "true" }, el("span"),
+      el("div", {}, ...[0, 50, 100].map(v => el("span", { style: `left:${v}%`, text: `${v}%` }))), el("span")));
+    const neither = list.filter(e => sadAngry(e.song) < 50 && joyLove(e.song) < 50).length;
+    document.getElementById("compare-note").textContent =
+      `${inRange(state.range)}: ${list.length} songs with matched audio and annotated lyrics` +
+      (state.range === "all" ? ", each counted once, at its best rank" : "") + `. ${neither} fit neither group.`;
+  }
+
+  // ── How closely lyrics and sound move together, in plain language ──
+  const corrHost = document.getElementById("sound-corr");
+  function drawCorr(fx) {
+    if (!fx.best || fx.n < 3 || !Number.isFinite(fx.best.r)) { corrHost.hidden = true; return; }
+    corrHost.hidden = false;
+    const { r, k, f: fk } = fx.best;
+    const feat = FEATURE[fk], feel = FEELING[k].label.toLowerCase(), a = Math.abs(r);
+    // Rules of thumb, stated in Data & method; the wording below follows the same bands.
+    const strength = a < 0.1 ? "barely any link" : a < 0.3 ? "a weak link" : a < 0.5 ? "a moderate link" : "a strong link";
+    const degree = a < 0.3 ? "slightly " : a < 0.5 ? "somewhat " : "";
+    const parts = [
+      el("b", { text: "Do lyrics and sound move together? " }),
+      `${inRange(state.range)}, the strongest of the 16 lyric–sound pairs we tested is ${feel} in the lyrics with ${feat.label.toLowerCase()}: `,
+      el("b", { text: `r = ${r < 0 ? "−" : ""}${a.toFixed(2)}` }), ` across ${fx.n} songs. That is ${strength}. `,
+      `Songs with more ${feel} in their lyrics tend to be ${degree}${r < 0 ? "less" : "more"} ${feat.adj}, but lyric ${feel} accounts for ${a < 0.5 ? "only " : ""}about `,
+      el("b", { text: `${Math.max(1, Math.round(r * r * 100))}%` }), ` of the song-to-song differences in ${feat.label.toLowerCase()} (r² = ${(r * r).toFixed(2)}). `,
+      // A single year has under 100 songs, where the top pick of 16 pairs runs high by chance.
+      fx.n < 200 ? `With only ${fx.n} songs, picking the top pair can overstate the link. ` : "",
+    ];
+    if (state.feature !== fk) {
+      const btn = el("button", { type: "button", class: "link-btn", text: `Show ${feat.label.toLowerCase()} in the chart` });
+      btn.addEventListener("click", () => {
+        state.feature = fk;
+        render(true);
+        featSel.focus({ preventScroll: true });
+        featSel.closest(".panel").scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      });
+      parts.push(btn);
+    }
+    corrHost.replaceChildren(...parts);
   }
 
   // ── Controls ──
@@ -101,6 +179,11 @@ export function initSound(data, store, dialog) {
   groupToggle.addEventListener("click", evt => {
     const b = evt.target.closest("button[data-group]");
     if (b) { state.group = b.dataset.group; render(true); }
+  });
+  const viewToggle = document.getElementById("sound-view");
+  viewToggle.addEventListener("click", evt => {
+    const b = evt.target.closest("button[data-view]");
+    if (b && b.dataset.view !== state.view) { state.view = b.dataset.view; hideTip(); render(false); }
   });
 
   // ── Beeswarm: one row per group; x is the feature value, exact; collisions move dots vertically ──
@@ -130,20 +213,49 @@ export function initSound(data, store, dialog) {
     const f = FEATURE[state.feature];
     for (const b of chipsHost.querySelectorAll("button")) b.setAttribute("aria-pressed", String(String(state.range) === b.dataset.range));
     for (const b of groupToggle.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.group === state.group));
+    for (const b of viewToggle.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
     featSel.value = state.feature;
-    document.getElementById("swarm-title").textContent = state.group === "feeling"
-      ? `Every song’s ${f.label.toLowerCase()}, by the main feeling of its lyrics`
-      : `Every song’s ${f.label.toLowerCase()}, by genre`;
-    drawTiles(facts(list), state.range);
-    drawSwarm(list, f, animate);
+    const feat = f.label.toLowerCase(), byFeeling = state.group === "feeling", summary = state.view === "summary";
+    document.getElementById("swarm-title").textContent = summary
+      ? `Median ${feat} by ${byFeeling ? "the main feeling of the lyrics" : "genre"}`
+      : `Every song’s ${feat}, by ${byFeeling ? "the main feeling of its lyrics" : "genre"}`;
+    const groupNote = byFeeling
+      ? "Rows group songs by the main feeling of their lyrics, their largest share."
+      : "Rows group songs by genre tag; a song with several tags counts in each of its rows.";
+    // Valence is defined once, in the chapter's opening; the other features are defined when chosen.
+    const featNote = f.key === "valence" ? "" : ` ${f.desc}`;
+    document.getElementById("swarm-sub").textContent = summary
+      ? `${groupNote} Hover a row for its numbers.${featNote}`
+      : `${groupNote} Dots move only up or down to avoid overlapping. Select a dot to open the record and listen.${featNote}`;
+    const fx = facts(list);
+    drawCompare(fx, list);
+    const sum = summarize(list, f);
+    const overlap = overlapOf(sum.rows);
+    document.getElementById("sound-takeaway").replaceChildren(...takeaway(sum, f, overlap));
+    drawKey(f, summary, overlap);
+    summaryNode.style.display = summary ? "" : "none";
+    svgNode.style.display = summary ? "none" : "";
+    if (summary) drawSummary(sum, f, overlap);
+    else drawSwarm(list, f, animate);
+    drawCorr(fx);
     drawExceptions(list);
-    drawTable(list, f);
-    const c = coverage(state.range);
-    document.getElementById("sound-coverage").textContent =
-      `${rangeLabel(state.range)}: audio features matched for ${c.matched} of ${c.entries} chart entries; ${c.withLyrics} of those also have annotated lyrics, ` +
-      `shown here as ${list.length} songs${state.range === "all" ? " (a song that charted in several years appears once, at its best rank)" : ""}. ` +
-      (state.range === "all" || yearOf(state.range).est ? "The 2026 estimate matched 65 of 100 entries, more often for higher-ranked songs. " : "") +
-      (state.group === "genre" ? "A song with several genre tags appears in each of its rows." : "");
+    drawTable(list, f, sum);
+  }
+
+  // One-line key for whichever view is showing.
+  const keyHost = document.getElementById("sound-key");
+  function drawKey(f, summary, overlap) {
+    const item = (cls, text, style) => el("span", {}, el("i", { class: cls, style, "aria-hidden": "true" }), text);
+    keyHost.replaceChildren(...(summary ? [
+      item("k-dot", "Median"),
+      item("k-bar", "Middle half of songs"),
+      item("k-ref", "Median of all songs"),
+      overlap && overlap.from != null ? item("sum-overlap", "Where the highest and lowest groups overlap") : null,
+    ] : [
+      item("k-dot", "One song", "width:8px;height:8px"),
+      item("k-tick", "Row median"),
+      f.mid != null ? item("k-ref", `${f.mid} midpoint`) : null,
+    ]).filter(Boolean));
   }
 
   function drawSwarm(list, f, animate) {
@@ -246,6 +358,149 @@ export function initSound(data, store, dialog) {
       });
   }
 
+  // ── Summary: each group's median and middle half (25th–75th percentile), on the feature's own scale ──
+  const summaryNode = document.getElementById("sound-summary");
+  const MIN_N = 10; // smaller groups are drawn and flagged, but left out of the takeaway sentence
+  // Differences between two medians are taken from the values as shown, so the arithmetic on screen adds up.
+  const shownValue = (v, f) => +f.fmt(v).replace("−", "-");
+  const gapOf = (a, b, f) => shownValue(a, f) - shownValue(b, f);
+  const signed = (d, f) => (f.fmt(Math.abs(d)) === f.fmt(0) ? `±${f.fmt(0)}` : `${d > 0 ? "+" : "−"}${f.fmt(Math.abs(d))}`) + f.unit;
+  const songs = n => `${n} song${n === 1 ? "" : "s"}`;
+
+  function stats(items, f) {
+    const v = items.map(e => e.audio[f.key]).sort(d3.ascending);
+    return {
+      n: v.length, q1: d3.quantileSorted(v, 0.25), med: d3.quantileSorted(v, 0.5), q3: d3.quantileSorted(v, 0.75),
+      above: f.mid != null && v.length ? v.filter(x => x > f.mid).length / v.length : null,
+    };
+  }
+  function summarize(list, f) {
+    return {
+      all: { id: "all", label: "All songs", color: COLORS.ink, ...stats(list, f) },
+      rows: rowsFor(list).map(r => ({ id: r.id, label: r.label, color: r.color, ...stats(r.items, f) })),
+    };
+  }
+
+  // The groups with the highest and lowest medians (10 songs or more), and where their middle halves overlap.
+  function overlapOf(rows) {
+    const groups = rows.filter(r => r.n >= MIN_N);
+    if (groups.length < 2) return null;
+    const hi = groups.reduce((a, r) => (r.med > a.med ? r : a));
+    const lo = groups.reduce((a, r) => (r.med < a.med ? r : a));
+    const from = Math.max(hi.q1, lo.q1), to = Math.min(hi.q3, lo.q3);
+    return to > from ? { hi, lo, from, to, groups } : { hi, lo, from: null, to: null, groups };
+  }
+
+  // One sentence from the numbers: the highest and lowest group medians, the gap, and the overlap.
+  function takeaway({ all, rows }, f, ov) {
+    if (!ov) return [`${inRange(state.range)}, too few songs fall in each group to compare them. Switch to Every song to see each one.`];
+    const { hi, lo, from, to, groups } = ov;
+    const byFeeling = state.group === "feeling";
+    const name = r => (r.id === "outside" ? "another feeling (Other)" : r.label.toLowerCase());
+    const val = v => `${f.fmt(v)}${f.unit}`;
+    return [
+      `${inRange(state.range)}, `,
+      el("b", { text: byFeeling ? `songs whose main lyric feeling is ${name(hi)}` : `${hi.label} songs` }),
+      ` have the highest median ${f.label.toLowerCase()} (${val(hi.med)}) and `,
+      el("b", { text: byFeeling ? `those led by ${name(lo)}` : `${lo.label} songs` }),
+      ` the lowest (${val(lo.med)}): a gap of `,
+      el("b", { text: `${f.fmt(gapOf(hi.med, lo.med, f))}${f.fixed ? " on the 0–1 scale" : f.unit}` }), ". ",
+      groups.every(r => r.q1 <= all.med && all.med <= r.q3)
+        ? `Every group’s middle half spans the median of all songs (${val(all.med)}), so the groups overlap heavily` +
+          (from != null ? `; the shaded band marks the two groups’ shared range, ${val(from)} to ${val(to)}.` : ".")
+        : from != null ? `The shaded band shows where those two groups’ middle halves overlap, from ${val(from)} to ${val(to)}.` : "Their middle halves don’t overlap.",
+    ];
+  }
+
+  function drawSummary({ all, rows }, f, ov) {
+    const W = summaryNode.parentNode.clientWidth;
+    if (W < 120 || !all.n) return;
+    const narrow = W < 680;
+    const m = { l: narrow ? 8 : 132, r: narrow ? 8 : 150, t: 30, b: 44 };
+    const lines = [all, ...rows];
+    // 0–1 model scores keep their whole scale. Tempo and loudness have no fixed ends, so the axis fits
+    // the middle halves on show: one outlier song (a −25 dB master) would otherwise squeeze every group
+    // into a corner. Values sit at positions on this axis, never as lengths from zero.
+    const lo = d3.min(lines, r => r.q1), hi = d3.max(lines, r => r.q3), pad = (hi - lo) * 0.15 || 1;
+    const x = d3.scaleLinear(f.fixed || [lo - pad, hi + pad], [m.l, W - m.r]);
+    if (!f.fixed) x.nice();
+    const ROW = narrow ? 58 : 46, SEP = 12;
+    const top = i => m.t + i * ROW + (i ? SEP : 0);
+    const mid = i => top(i) + (narrow ? 38 : ROW / 2);
+    const bottom = top(lines.length - 1) + ROW;
+    const H = bottom + m.b;
+    const svg = d3.select(summaryNode).attr("viewBox", `0 0 ${W} ${H}`).attr("width", W).attr("height", H)
+      .attr("aria-label", `Median ${f.label.toLowerCase()} ${state.group === "feeling" ? "by main lyric feeling" : "by genre"}, ${rangeLabel(state.range)}: ` +
+        lines.map(r => `${r.label} ${f.fmt(r.med)}${f.unit} (${songs(r.n)})`).join("; ") + ". Each group’s middle half is in the table view.");
+    svg.selectAll("*").remove();
+
+    // Recessive grid, axis, and the scale's meaning at each end
+    const ticks = x.ticks(narrow ? 5 : 8);
+    svg.append("g").selectAll("line").data(ticks).join("line")
+      .attr("x1", d => x(d)).attr("x2", d => x(d)).attr("y1", top(0) - 4).attr("y2", bottom).attr("stroke", COLORS.paper3);
+    const axis = svg.append("g").attr("class", "axis").attr("transform", `translate(0,${bottom + 4})`)
+      .call(d3.axisBottom(x).tickValues(ticks).tickSizeOuter(0).tickFormat(v => (f.fixed ? d3.format(".1f")(v) : f.fmt(v))));
+    axis.append("text").attr("class", "ax-note").attr("x", W - m.r).attr("y", 32).attr("text-anchor", "end").text(`${f.label} (${f.scale})`);
+    svg.append("text").attr("class", "sw-dir").attr("x", m.l).attr("y", 12).text(`← ${f.low}`);
+    svg.append("text").attr("class", "sw-dir").attr("x", W - m.r).attr("y", 12).attr("text-anchor", "end").text(`${f.high} →`);
+
+    // The overlap of the highest and lowest groups' middle halves, behind the group rows.
+    if (ov && ov.from != null) {
+      const band = svg.append("g").attr("class", "sm-overlap").attr("pointer-events", "none");
+      const y1 = top(1) - 4, y2 = bottom;
+      band.append("rect").attr("x", x(ov.from)).attr("y", y1).attr("width", Math.max(1, x(ov.to) - x(ov.from))).attr("height", y2 - y1)
+        .attr("fill", COLORS.ink).attr("fill-opacity", 0.07);
+      for (const v of [ov.from, ov.to]) band.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y1).attr("y2", y2).attr("stroke", COLORS.ink3).attr("stroke-width", 1);
+    }
+    // All songs first, as the baseline; its median runs down through the groups.
+    const hover = svg.append("g");
+    svg.append("line").attr("x1", 0).attr("x2", W).attr("y1", top(1) - SEP / 2).attr("y2", top(1) - SEP / 2).attr("stroke", COLORS.rule);
+    svg.append("line").attr("x1", x(all.med)).attr("x2", x(all.med)).attr("y1", mid(0) + 8).attr("y2", bottom)
+      .attr("stroke", COLORS.ink3).attr("stroke-width", 1.5).attr("stroke-dasharray", "4 3");
+
+    lines.forEach((r, i) => {
+      const isAll = r.id === "all", y = mid(i);
+      const nText = `${songs(r.n)}${r.n < MIN_N ? " · few, read with care" : ""}`;
+      const vsAll = isAll ? "all songs shown" : `${signed(gapOf(r.med, all.med, f), f)} vs all`;
+      const above = r.above != null ? `${pct(r.above * 100, 0)} above ${f.mid}` : null;
+      const g = svg.append("g").attr("class", "sm-row");
+      g.append("rect").attr("x", 0).attr("y", top(i)).attr("width", W).attr("height", ROW).attr("fill", "transparent");
+      if (narrow) {
+        const t = g.append("text").attr("class", "sw-label").attr("x", m.l).attr("y", top(i) + 15);
+        t.append("tspan").text(r.label);
+        t.append("tspan").attr("class", "sw-n").attr("dx", 6).text(nText);
+        g.append("text").attr("class", "sw-stat").attr("x", W - m.r).attr("y", top(i) + 15).attr("text-anchor", "end")
+          .text(isAll ? (above || "") : [vsAll, above].filter(Boolean).join(" · "));
+      } else {
+        g.append("text").attr("class", "sw-label").attr("x", 0).attr("y", y - 2).text(r.label);
+        g.append("text").attr("class", "sw-n").attr("x", 0).attr("y", y + 13).text(nText);
+        g.append("text").attr("class", "sw-stat").attr("x", W - m.r + 14).attr("y", y - 2).text(vsAll);
+        if (above) g.append("text").attr("class", "sw-n").attr("x", W - m.r + 14).attr("y", y + 13).text(above);
+      }
+      g.append("rect").attr("x", x(r.q1)).attr("y", y - 5).attr("width", Math.max(2, x(r.q3) - x(r.q1))).attr("height", 10).attr("rx", 5)
+        .attr("fill", r.color).attr("fill-opacity", isAll ? 0.22 : 0.34);
+      g.append("circle").attr("cx", x(r.med)).attr("cy", y).attr("r", 6.5).attr("fill", r.color).attr("stroke", COLORS.paper).attr("stroke-width", 2);
+      g.append("text").attr("class", "sm-val").attr("x", x(r.med)).attr("y", y - 11).attr("text-anchor", "middle").text(f.fmt(r.med));
+      g.on("pointermove", evt => {
+        hover.selectAll("rect").data([i]).join("rect").attr("x", 0).attr("y", top(i)).attr("width", W).attr("height", ROW).attr("fill", COLORS.paper2);
+        showTip(rowTip(r, all, f), evt.clientX, evt.clientY);
+      }).on("pointerleave", () => { hover.selectAll("*").remove(); hideTip(); });
+    });
+  }
+
+  function rowTip(r, all, f) {
+    const isAll = r.id === "all";
+    return [
+      el("div", { class: "tt-head", text: isAll ? "All songs shown" : r.label }),
+      el("div", { class: "tt-sub", text: `${songs(r.n)} · ${rangeLabel(state.range)}` }),
+      tipRow(r.color, `${f.fmt(r.med)}${f.unit}`, `median ${f.label.toLowerCase()}`),
+      tipRow("transparent", `${f.fmt(r.q1)}–${f.fmt(r.q3)}${f.unit}`, "middle half of songs"),
+      r.above != null ? tipRow("transparent", pct(r.above * 100, 0), `score above ${f.mid}`) : null,
+      isAll ? null : tipRow("transparent", signed(gapOf(r.med, all.med, f), f), "median vs all songs"),
+      el("div", { class: "tt-note", text: "The Every song view shows and opens each record" }),
+    ].filter(Boolean);
+  }
+
   function dotTip(e, f) {
     const s = e.song;
     const top = FEELINGS.map((k, i) => ({ k, v: s.shares[i] })).filter(d => d.v >= 1).sort((a, b) => b.v - a.v).slice(0, 3);
@@ -286,9 +541,19 @@ export function initSound(data, store, dialog) {
   }
 
   // ── Table view ──
-  function drawTable(list, f) {
+  function drawTable(list, f, sum) {
     const table = document.getElementById("sound-table");
-    document.getElementById("sound-table-summary").textContent = `Table view: ${list.length} songs, ${rangeLabel(state.range)}, sorted by ${f.label.toLowerCase()}`;
+    document.getElementById("sound-table-summary").textContent = `Table view: medians by group, then ${list.length} songs, ${rangeLabel(state.range)}, sorted by ${f.label.toLowerCase()}`;
+    const cols = ["Group", "Songs", "25th percentile", "Median", "75th percentile", ...(f.mid != null ? [`Above ${f.mid}`] : []), "Median vs all songs"];
+    document.getElementById("sound-summary-table").replaceChildren(
+      el("caption", { text: `${f.label} (${f.scale}) by ${state.group === "feeling" ? "main lyric feeling" : "genre"}, ${rangeLabel(state.range)}` }),
+      el("thead", {}, el("tr", {}, ...cols.map(t => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, ...[sum.all, ...sum.rows].map(r => el("tr", {},
+        el("th", { scope: "row", text: r.label }),
+        el("td", { text: String(r.n) }),
+        ...[r.q1, r.med, r.q3].map(v => el("td", { text: f.fmt(v) + f.unit })),
+        ...(f.mid != null ? [el("td", { text: pct(r.above * 100, 0) })] : []),
+        el("td", { text: r.id === "all" ? "—" : signed(gapOf(r.med, sum.all.med, f), f) })))));
     const sorted = list.slice().sort((a, b) => b.audio[f.key] - a.audio[f.key]);
     table.replaceChildren(
       el("thead", {}, el("tr", {}, ...["Song", "Year · rank", "Main lyric feeling", ...FEATURES.map(x => x.label)].map(t => el("th", { scope: "col", text: t })))),

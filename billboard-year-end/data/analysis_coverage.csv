@@ -65,5 +65,5 @@ year,chart_kind,chart_entries,english_keyword_eligible_entries,emotion_annotated
 2022,billboard_year_end,100,91,100,0,0,0,0,103,98,0,5,99,1,0
 2023,billboard_year_end,100,90,100,0,0,0,0,88,87,1,0,99,1,0
 2024,billboard_year_end,100,87,90,0,6,4,0,83,83,0,0,98,2,0
-2025,billboard_year_end,100,84,91,0,7,2,0,77,75,0,2,96,4,0
+2025,billboard_year_end,100,84,92,0,6,2,0,77,75,0,2,96,4,0
 2026,weekly_rank_points_ytd,100,91,94,0,4,2,0,80,80,0,0,65,35,0
