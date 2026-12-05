@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from statistics import mean
 
+from annotation_reuse import recording_reuse
 from measure_lyrics import DATA, ROOT, clean_lyric_text, lyric_tokens, read, stop_words, term_metrics, write
 
 EMOTIONS = ("joy", "love", "sadness", "anger", "outside_four_classes", "insufficient_evidence")
@@ -97,7 +98,10 @@ def emotion_by_song():
             "sarcasm_chunks": sarcasm_chunks,
             "sarcasm_lyric_pct": float(sarcasm_span),
         }
-    return results, status
+    reuse = recording_reuse(read("emotion/recording_reuse"), segments, read("audio_features"))
+    for destination, source in reuse.items():
+        results[destination] = {**results[source], "song_id": destination}
+    return dict(sorted(results.items())), status
 
 
 def annual_views(entries_by_year, songs, song_status, word_counts):

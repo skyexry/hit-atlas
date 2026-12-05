@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e0d0b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e0d" media="(prefers-color-scheme: dark)">
   <title>Where Did Our Love Go? · Hit Atlas</title>
-  <meta name="description" content="Sixty-eight years of Billboard Year-End Hot 100 lyrics, read groove by groove: love led the hits for 44 straight years, then joy took over, and now no feeling holds the lead.">
+  <meta name="description" content="An interactive record collection that traces how the lyrics, sounds, and artists of Billboard’s biggest hits have changed, from 1959 to a 2026 estimate.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23161412'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23e15e8e' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23efe5cf'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,0..100;1,9..144,300..800,0..100&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&display=swap">
   <link rel="stylesheet" href="atlas.css">
   <script defer src="../billboard-year-end/site/d3.min.js"></script>
   <script type="module" src="js/main.js"></script>
@@ -20,32 +20,40 @@
 <a class="skip" href="#heart">Skip to the interactive chapter</a>
 
 <header class="masthead">
+  <button type="button" class="menu-btn" id="rail-toggle" aria-expanded="false" aria-controls="rail"><span class="menu-icon" aria-hidden="true"></span><span class="menu-text"><span class="sr-only">Chapters. Now reading: </span><span class="here-no" id="here-no"></span><span id="here-name">Intro</span></span></button>
   <a class="wordmark" href="#top" aria-label="Hit Atlas, back to the top">
     <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><circle class="wm-groove" cx="16" cy="16" r="11"/><circle class="wm-label" cx="16" cy="16" r="5"/></svg>
     <span>Hit Atlas</span>
   </a>
-  <nav aria-label="Tracklist">
-    <a href="#opening">Intro</a>
-    <a href="#heart"><b>01</b> <span class="nav-long">The heart of the chart</span><span class="nav-short">Heart</span></a>
-    <a href="#words"><b>02</b> <span class="nav-long">The words</span><span class="nav-short">Words</span></a>
-    <a href="#origins"><b>03</b> <span class="nav-long">Who sang them</span><span class="nav-short">Origins</span></a>
-    <a href="#sound"><b>04</b> <span class="nav-long">Sad words, happy sound</span><span class="nav-short">Sound</span></a>
-    <a href="#shelf"><b>05</b> <span class="nav-long">The shelf</span><span class="nav-short">Shelf</span></a>
-    <a href="#notes">Data &amp; method</a>
-  </nav>
+  <!-- On narrow screens the next chapter stays one tap away, menu open or not. -->
+  <a class="next-link" id="next-link" href="#heart"><span class="next-tag">Next<span class="sr-only"> chapter:</span></span> <span class="next-name"><span class="here-no" id="next-no">01</span><span id="next-name">Lyric feelings</span> <span aria-hidden="true">→</span></span></a>
+  <button type="button" class="hero-sound" id="hero-sound" aria-pressed="false" aria-controls="now-playing" title="Plays the featured songs as you scroll the opening story. Nothing plays until you turn it on."><span class="hs-icon" aria-hidden="true">♪</span> <span class="hs-text">Sound off</span></button>
 </header>
+
+<!-- One home for the chapter list: the wide-screen rail and the narrow-screen menu are the same element,
+     and the masthead's current/next labels are read from it. -->
+<nav class="rail" id="rail" aria-label="Chapters">
+  <ol>
+    <li><a href="#opening" data-short="Intro"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Intro</span></a></li>
+    <li><a href="#heart" data-short="Lyric feelings"><span class="rail-no">01</span><span class="rail-name">Lyric feelings</span></a></li>
+    <li><a href="#words" data-short="Lyric words"><span class="rail-no">02</span><span class="rail-name">Lyric words</span></a></li>
+    <li><a href="#origins" data-short="Artist origins"><span class="rail-no">03</span><span class="rail-name">Artist origins</span></a></li>
+    <li><a href="#sound" data-short="Sound and mood"><span class="rail-no">04</span><span class="rail-name">Sound and mood</span></a></li>
+    <li><a href="#shelf" data-short="Record shelf"><span class="rail-no">05</span><span class="rail-name">Record shelf</span></a></li>
+    <li class="rail-notes"><a href="#notes" data-short="Data &amp; method"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Data &amp; method</span></a></li>
+  </ol>
+</nav>
 
 <main id="top">
   <!-- OPENING ─────────────────────────────────────────── -->
   <section id="opening" class="opening" aria-labelledby="opening-title">
-    <div class="opening-stage" aria-hidden="false">
+    <div class="opening-stage">
       <figure class="hero-figure">
         <div class="hero-record-wrap">
           <svg id="hero-record" viewBox="0 0 640 640" role="img" aria-labelledby="hero-record-desc"></svg>
           <div class="hero-sheen" aria-hidden="true"></div>
-          <button type="button" class="hero-sound" id="hero-sound" aria-pressed="false" aria-controls="now-playing" title="Sound plays only after you turn it on"><span class="hs-icon" aria-hidden="true">♪</span> <span class="hs-text">Sound off</span></button>
         </div>
-        <p id="hero-record-desc" class="sr-only">A record with 68 grooves, one per Billboard Year-End chart from 1959 at the outer edge to the 2026 estimate at the label. Each groove is divided by the share of lyric text expressing love, joy, sadness, anger, and other feelings. The same values are listed in the table view in the chapter below.</p>
+        <p id="hero-record-desc" class="sr-only">A record with 68 grooves, one per Billboard Year-End chart from 1959 at the outer edge to the 2026 estimate at the label. Each groove is divided by the share of lyric text expressing love, joy, sadness, anger, and other feelings. The same values are listed in the table view in Track 01.</p>
         <figcaption class="hero-readout" id="hero-readout" aria-live="polite"></figcaption>
       </figure>
     </div>
@@ -53,18 +61,13 @@
     <div class="opening-steps">
       <article class="step step-hero" data-step="0">
         <div class="step-card">
-        <p class="kicker">Billboard Year-End Hot 100 · 1959–2026</p>
+        <p class="kicker hero-kicker"><span>Billboard Year-End Hot 100</span><span>1959–2025, plus a 2026 estimate</span></p>
         <h1 id="opening-title">Where did our <em>love</em> go?</h1>
-        <p class="dek" id="hero-dek">Sixty-eight years of hit lyrics, read groove by groove.</p>
-        <p class="hero-meta" id="hero-meta"></p>
+        <p class="dek">Hit Atlas is an interactive record collection that traces how the lyrics, sounds, and artists of Billboard’s biggest hits have changed over time.</p>
         <div class="hero-actions">
           <a class="btn btn-ink" href="#step-read">Play the record <span aria-hidden="true">↓</span></a>
           <a class="btn btn-line" href="#heart">Skip to the chart <span aria-hidden="true">→</span></a>
         </div>
-        <nav class="feature-index" aria-labelledby="fi-title">
-          <p class="micro" id="fi-title">Featured songs</p>
-          <ol id="feature-index"></ol>
-        </nav>
         </div>
       </article>
 
@@ -72,9 +75,15 @@
         <div class="step-card">
         <p class="step-num">How to read it</p>
         <h2>Each groove is one year</h2>
-        <p>The outer edge is 1959. The grooves move inward a year at a time to the 2026 estimate at the label. Each groove shows the share of lyric text that expresses each feeling, averaged song by song across that year’s chart.</p>
+        <p>The outside groove is 1959; the label is the 2026 estimate. A longer arc means more of that year’s lyric text carries that feeling.</p>
         <ul class="emo-key" id="hero-key" aria-label="Feelings"></ul>
-        <p class="fine">Feelings come from model annotations of 53,950 lyric segments. Hover or focus the record to read any year.</p>
+        <p class="fine">Hover over the record, or tab to it and use the arrow keys, to see a year’s percentages. <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-record">About the record</button></p>
+        <div class="about" id="about-record" role="region" aria-label="About the record" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>What an arc measures.</b> Astra, a language model, read each song’s whole lyric and labeled each segment with a feeling. An arc is that feeling’s share of the year’s lyric text, not of its songs, with every annotated song counting equally. <b>Other feelings</b> groups contempt, fear, gratitude, surprise, disgust and neutral; <b>Insufficient evidence</b> marks segments with too little to go on.</p>
+          <p><b>Comparing years.</b> The rings are equal in width, so an outer ring gives the same share more ink. Compare arcs within a ring, and use the <a href="#feeling-trend">line chart in Track 01</a> across years: people judge positions on a shared scale more accurately than angles or areas (Cleveland &amp; McGill 1984; Heer &amp; Bostock 2010). Those studies didn’t test this record design.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins" target="_blank" rel="noopener">Annotation protocol <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/emotion/annual_emotion_summary.csv" target="_blank" rel="noopener">annual_emotion_summary.csv <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1080/01621459.1984.10478080" target="_blank" rel="noopener">Cleveland &amp; McGill (1984) <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1145/1753326.1753357" target="_blank" rel="noopener">Heer &amp; Bostock (2010) <span aria-hidden="true">↗</span></a></p>
+        </div>
         </div>
       </article>
 
@@ -107,7 +116,7 @@
 
       <article class="step" data-step="5" id="step-2026">
         <div class="step-card">
-        <p class="step-num">2026 · estimate through November 28</p>
+        <p class="step-num">2026 estimate · 48 weekly charts through November 28</p>
         <h2>Love is back, carrying heartbreak</h2>
         <p id="era4-text"></p>
         <div class="feature" data-feature="2026-1"></div>
@@ -126,34 +135,13 @@
 
   <!-- TRACK 01 ─────────────────────────────────────────── -->
   <section id="heart" class="chapter" aria-labelledby="heart-title">
-    <div class="chapter-spine" aria-hidden="true">Track 01 · The heart of the chart</div>
     <header class="chapter-head">
-      <p class="kicker"><span class="track-badge">Track 01</span> Genres · lyrics · 6,801 chart entries</p>
-      <h2 id="heart-title">Who leads the heart of the chart?</h2>
-      <p class="dek">First, what was charting: each year’s mix of genres. Then four lines follow the share of hit lyrics expressing each feeling. Choose a year in either chart to open its crate. Its records, feelings, and genre mix update together.</p>
+      <p class="track-mark">Track 01</p>
+      <h2 id="heart-title">Which feeling leads the lyrics?</h2>
+      <p class="dek" id="heart-dek"></p>
     </header>
 
-    <section class="panel panel-multiples" aria-labelledby="multiples-title">
-      <header class="panel-head panel-head-row">
-        <div>
-          <h3 id="multiples-title">What was charting: genre share, 1959–2026</h3>
-          <p class="panel-sub" id="genre-view-sub"></p>
-        </div>
-        <div class="seg-toggle" id="genre-view" role="group" aria-label="Genre chart view">
-          <span class="seg-label">View</span>
-          <button type="button" data-view="stack" aria-pressed="true">Stacked to 100%</button>
-          <button type="button" data-view="multiples" aria-pressed="false">14 genres</button>
-        </div>
-      </header>
-      <div id="genre-stack-wrap" class="genre-stack-wrap">
-        <ul id="genre-stack-key" class="stack-key" aria-label="Genres: select one to highlight it"></ul>
-        <svg id="genre-stack" aria-describedby="genre-stack-desc"></svg>
-        <p id="genre-stack-desc" class="sr-only"></p>
-      </div>
-      <div id="multiples" class="multiples" hidden></div>
-    </section>
-
-    <div class="controls" role="group" aria-label="Chapter controls">
+    <div class="controls" role="group" aria-label="Year and feeling">
       <div class="year-picker">
         <button type="button" class="icon-btn" id="year-prev" aria-label="Previous year">◀</button>
         <label class="sr-only" for="year-select">Chart year</label>
@@ -161,21 +149,25 @@
         <button type="button" class="icon-btn" id="year-next" aria-label="Next year">▶</button>
       </div>
       <div class="chip-row" id="emotion-chips" role="group" aria-label="Focus a feeling"></div>
-      <div class="seg-toggle" role="group" aria-label="Order the crate">
-        <span class="seg-label">Crate order</span>
-        <button type="button" data-order="rank" aria-pressed="true">Chart rank</button>
-        <button type="button" data-order="feeling" aria-pressed="false">Main feeling</button>
-      </div>
     </div>
 
-    <figure class="panel panel-lines">
+    <figure class="panel panel-lines" id="feeling-trend">
       <figcaption class="panel-head">
         <h3>Share of lyric text by feeling, 1959–2026</h3>
-        <p class="panel-sub">Each year averages its annotated songs equally. The colored strip shows which of the four feelings led. Select a year to open it below.</p>
+        <p class="panel-sub">Astra, a language model, read each song’s whole lyric and labeled each segment with a feeling. A line is a feeling’s share of the year’s lyric text, not of its songs. The strip on top shows which feeling led.</p>
+        <p class="hint">Select a year to open its 100 records below.</p>
       </figcaption>
       <div class="lines-wrap">
         <svg id="lines" role="img" aria-labelledby="lines-desc"></svg>
         <p id="lines-desc" class="sr-only"></p>
+      </div>
+      <p class="chart-foot"><span class="cf-src">Sources: Billboard Year-End Hot 100; lyric transcripts from Genius and others; feelings labeled by Astra, a language model</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-lines">About this chart</button></p>
+      <div class="about" id="about-lines" role="region" aria-label="About this chart: share of lyric text by feeling" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>How Astra labels a song.</b> Astra, a language model, reads the whole lyric first, then labels each segment (a verse, chorus or other part of at most 300 characters) with one main feeling, plus any secondary feelings and a separate sarcasm flag. Frustration counts as anger; <b>Other</b> groups contempt, fear, gratitude, surprise, disgust and neutral. The labels are a model’s reading of the text, not how listeners feel. Open any record to check its segments yourself.</p>
+        <p><b>From segments to a year.</b> A song’s share of a feeling is the fraction of its lyric’s characters, spaces aside, in segments with that main label. A year averages its annotated songs, each counting once in every year it charted. A feeling leads when its share is the largest of love, joy, sadness and anger. Gray bars show how many songs could be annotated; the 2026 estimate is dashed.</p>
+        <p><b>Related research.</b> Madanikia &amp; Bartholomew (2014) hand-coded 360 songs from the Billboard year-end top 40, 1971–2011, and found that fewer songs had romantic-love themes over time. They counted whole songs with a theme; Hit Atlas measures segment labels as a share of lyric text. The dates of each feeling’s lead are Hit Atlas’s own results.</p>
+        <p class="about-src"><b>Sources.</b> <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins" target="_blank" rel="noopener">Annotation protocol <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/emotion/annual_emotion_summary.csv" target="_blank" rel="noopener">annual_emotion_summary.csv <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/emotion/segment_emotions.csv" target="_blank" rel="noopener">segment_emotions.csv <span aria-hidden="true">↗</span></a> · <a href="https://journals.sagepub.com/doi/pdf/10.1177/2158244014547179" target="_blank" rel="noopener">Madanikia &amp; Bartholomew (2014) <span aria-hidden="true">↗</span></a></p>
       </div>
     </figure>
 
@@ -183,9 +175,16 @@
       <section class="panel panel-crate" aria-labelledby="crate-title">
         <header class="crate-head">
           <div class="big-year" id="big-year" aria-hidden="true"></div>
-          <div>
+          <div class="crate-titles">
             <h3 id="crate-title">The year’s records</h3>
             <p class="panel-sub" id="crate-sub"></p>
+          </div>
+          <div class="seg-field" id="crate-order" role="group" aria-labelledby="crate-order-label">
+            <span class="seg-label" id="crate-order-label">Sort by</span>
+            <span class="seg-toggle">
+              <button type="button" data-order="rank" aria-pressed="true">Chart rank</button>
+              <button type="button" data-order="feeling" aria-pressed="false">Main feeling</button>
+            </span>
           </div>
         </header>
         <div class="crate-legend" aria-hidden="true">
@@ -198,12 +197,13 @@
           </ul>
         </div>
         <div id="crate" class="crate"></div>
-        <p class="fine crate-hint">Hover or focus a record for its feelings. Select it to pull it from the crate. With the keyboard, use the arrow keys inside the crate.</p>
+        <p class="fine crate-hint">Select a record to open it. Inside the crate, the arrow keys move between records.</p>
       </section>
 
       <aside class="side">
         <section class="panel panel-feel" aria-labelledby="feel-title">
           <h3 id="feel-title">Feelings this year</h3>
+          <p class="panel-sub">Share of the year’s lyric text, by main feeling.</p>
           <div id="feel-bar" class="tall-bar"></div>
           <ul id="feel-legend" class="feel-legend"></ul>
           <p class="fine" id="feel-coverage"></p>
@@ -215,7 +215,14 @@
             <svg id="genre-pie" viewBox="0 0 240 240" role="group" aria-label="Genre share pie chart"></svg>
             <ol id="genre-list" class="genre-list"></ol>
           </div>
-          <p class="fine">Genre tags come from the Perot genre dataset and music catalogs, kept as published. Some surprise: the 1964 Beatles hits are tagged Country and Rock.</p>
+          <p class="chart-foot"><span class="cf-src">Source: genre tags from Perot, <i>Billboard Annual Charts</i>, with gaps filled by Hit Atlas</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-genres">About this chart</button></p>
+          <div class="about" id="about-genres" role="region" aria-label="About this chart: genres this year" hidden>
+            <button type="button" class="about-close" aria-label="Close this note">×</button>
+            <p><b>Reading it.</b> A slice is a genre’s share of the year’s 100 entries. Each entry counts once, split equally across its genre tags, so a song tagged Pop and R&amp;B adds half to each. The seven named genres and Other add up to 100%.</p>
+            <p><b>The tags.</b> From Elena Perot’s <i>Billboard Annual Charts 1946–2023</i>. Hit Atlas filled the 301 entries it leaves untagged from earlier matches of the same song, song articles and music catalogs. Tags are kept as published, not validated: the 1964 Beatles hits, for example, are tagged Country and Rock.</p>
+            <p><b>Related research.</b> Mauch et al. (2015) classified the audio of about 17,000 Hot 100 recordings and found rapid changes in style around 1964, 1983 and 1991. Their styles come from the audio, not from tags, so they show that the chart’s makeup shifted without checking these shares.</p>
+            <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.7910/DVN/KRQMKU" target="_blank" rel="noopener">Perot, <i>Billboard Annual Charts 1946–2023</i> <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/genres.csv" target="_blank" rel="noopener">genres.csv <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/README.md" target="_blank" rel="noopener">source and matching notes <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1098/rsos.150081" target="_blank" rel="noopener">Mauch et al. (2015) <span aria-hidden="true">↗</span></a></p>
+          </div>
         </section>
       </aside>
     </div>
@@ -224,15 +231,42 @@
       <summary>Table view: annual shares and coverage</summary>
       <div class="table-scroll"><table id="annual-table"></table></div>
     </details>
-    <p class="fine">How the chart and feelings were sourced, and which songs are left out: <a href="#notes">Data &amp; method</a>, at the end of the page.</p>
+
+    <details class="disclosure genre-history" id="genre-history">
+      <summary><span class="disc-title">Genre mix across all years, 1959–2026</span></summary>
+      <div class="disc-body">
+        <div class="panel-head panel-head-row">
+          <p class="panel-sub" id="genre-view-sub"></p>
+          <div class="seg-field" id="genre-view" role="group" aria-labelledby="genre-view-label">
+            <span class="seg-label" id="genre-view-label">View</span>
+            <span class="seg-toggle">
+              <button type="button" data-view="stack" aria-pressed="true">Stacked to 100%</button>
+              <button type="button" data-view="multiples" aria-pressed="false">14 genres</button>
+            </span>
+          </div>
+        </div>
+        <div id="genre-stack-wrap" class="genre-stack-wrap">
+          <ul id="genre-stack-key" class="stack-key" aria-label="Genres: select one to highlight it"></ul>
+          <svg id="genre-stack" aria-describedby="genre-stack-desc"></svg>
+          <p id="genre-stack-desc" class="sr-only"></p>
+        </div>
+        <div id="multiples" class="multiples" hidden></div>
+        <p class="chart-foot"><span class="cf-src">Source: genre tags from Perot, <i>Billboard Annual Charts</i>, with gaps filled by Hit Atlas</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-history">About this chart</button></p>
+        <div class="about" id="about-history" role="region" aria-label="About this chart: genre mix across all years" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Two views of the same shares.</b> <b>Stacked to 100%</b> shows every year’s genre mix; each year is the pie beside the crate. <b>14 genres</b> gives each genre its own small chart on one shared scale, so heights compare across panels. Select a genre in the key to highlight it, or a year to change the crate.</p>
+          <p><b>Measured</b> as in the pie: each entry splits one unit across its tags, from Perot’s chart data plus Hit Atlas’s fills. The tags aren’t validated.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.7910/DVN/KRQMKU" target="_blank" rel="noopener">Perot, <i>Billboard Annual Charts 1946–2023</i> <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/genres.csv" target="_blank" rel="noopener">genres.csv <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/README.md" target="_blank" rel="noopener">source and matching notes <span aria-hidden="true">↗</span></a></p>
+        </div>
+      </div>
+    </details>
   </section>
 
   <!-- TRACK 02 ─────────────────────────────────────────── -->
   <section id="words" class="chapter" aria-labelledby="words-title">
-    <div class="chapter-spine" aria-hidden="true">Track 02 · The words</div>
     <header class="chapter-head">
-      <p class="kicker"><span class="track-badge">Track 02</span> Lyrics · 6,216 English transcripts</p>
-      <h2 id="words-title">Love is still the word. It’s just said less.</h2>
+      <p class="track-mark">Track 02</p>
+      <h2 id="words-title">Is love still the word?</h2>
       <p class="dek" id="words-dek"></p>
     </header>
 
@@ -257,34 +291,53 @@
       <figure class="panel panel-bubbles">
         <figcaption class="panel-head">
           <h3 id="bubble-title">The year in words</h3>
-          <p class="panel-sub">The year’s 60 most-used words, leaving out common function words; each appears in at least two songs. Position: how many songs use the word. Size: average uses per 1,000 words, on one scale for every year. Select a word to trace it.</p>
+          <p class="panel-sub">The year’s 60 most-used words. Across: how many songs use the word. Size: how often it’s used, per 1,000 words.</p>
+          <p class="hint">Select a word to trace it through the years and list its songs.</p>
         </figcaption>
         <div class="bubbles-wrap"><svg id="bubbles" role="group" aria-label="Word bubbles for the selected year"></svg></div>
         <p class="fine" id="bubble-note"></p>
+        <p class="chart-foot"><span class="cf-src">Source: lyric transcripts from Genius and others</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-bubbles">About this chart</button></p>
+        <div class="about" id="about-bubbles" role="region" aria-label="About this chart: the year in words" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Reading it.</b> Each bubble is one of the year’s 60 most-used words, leaving out common words like “the” and “you.” Across is the number of songs that use it, on a doubling scale. Area is its average uses per 1,000 words, on one scale for every year, with a minimum size so rare words stay visible. Up and down only keeps bubbles apart.</p>
+          <p><b>The words.</b> From lyric transcripts estimated to be English, with Genius page text, section markers and bracketed labels removed, and repeated lines kept. Each word appears in at least two songs, and a song that charted in two years counts in both. One racial slur among the annual top words is masked on screen and counted in the data.</p>
+          <p class="about-src"><b>Sources.</b> <a href="../billboard-year-end/data/lyric_year_words.csv" target="_blank" rel="noopener">lyric_year_words.csv <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/scripts/measure_lyrics.py" target="_blank" rel="noopener">measure_lyrics.py <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/scripts/build_analysis_views.py" target="_blank" rel="noopener">build_analysis_views.py <span aria-hidden="true">↗</span></a> · <a href="https://d3js.org/d3-force/collide" target="_blank" rel="noopener">d3-force collide <span aria-hidden="true">↗</span></a></p>
+        </div>
       </figure>
       <aside class="panel panel-trace" aria-labelledby="trace-title">
         <h3 id="trace-title">“love”</h3>
         <div class="trace-wrap"><svg id="trace" role="img"></svg></div>
         <p class="fine" id="trace-note"></p>
+        <p class="chart-foot"><span class="cf-src">Source: lyric transcripts from Genius and others</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-trace">About this chart</button></p>
+        <div class="about" id="about-trace" role="region" aria-label="About this chart: the word’s trend" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Three measures.</b> <b>Uses per 1,000 words</b> averages every eligible song, including songs that never use the word. <b>Songs using it</b> counts songs that use it at least once. <b>Median song length</b>, in all words, is there for context: it measures something different.</p>
+          <p><b>Related research.</b> Brand, Acerbi &amp; Mesoudi (2019) counted the literal word “love” in 4,913 Billboard year-end songs from 1965 to 2015 and found its use more than halved (their Figure 1). They pool words across songs, where Hit Atlas weights each song equally. <span id="rr-love"></span> Parada-Cabaleiro et al. (2024) found English lyrics grew simpler and more repetitive in a different, multi-genre corpus. That relates to the length panel without testing it: longer and more repetitive lyrics can coexist.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1017/ehs.2019.11" target="_blank" rel="noopener">Brand, Acerbi &amp; Mesoudi (2019) <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1038/s41598-024-55742-x" target="_blank" rel="noopener">Parada-Cabaleiro et al. (2024) <span aria-hidden="true">↗</span></a> and <a href="https://doi.org/10.1038/s41598-024-62519-9" target="_blank" rel="noopener">its correction <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/lyric_year_words.csv" target="_blank" rel="noopener">lyric_year_words.csv <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/scripts/measure_lyrics.py" target="_blank" rel="noopener">measure_lyrics.py <span aria-hidden="true">↗</span></a></p>
+        </div>
       </aside>
     </div>
 
     <section class="panel panel-wordsongs" aria-labelledby="ws-title">
-      <h3 id="ws-title">Songs that say the word</h3>
+      <h3 class="disclosure-h" id="ws-title">Songs that say the word</h3>
       <p class="panel-sub" id="ws-sub"></p>
       <ol id="ws-list" class="ws-list"></ol>
     </section>
 
+    <details class="disclosure genre-words-disc">
+      <summary><span class="disc-title">Which words set each genre apart?</span></summary>
     <section class="panel panel-genrewords" id="genre-words" aria-labelledby="gw-title">
       <header class="panel-head panel-head-row">
         <div>
           <h3 id="gw-title">What sets a genre’s words apart</h3>
-          <p class="panel-sub"><b>Distinctive</b> words (TF-IDF) are used more in this genre than in the other genres charting in the same period. <b>Most used</b> words (frequency) are simply the genre’s commonest words. Select a word to trace it above.</p>
+          <p class="panel-sub">Distinctive words are used more in this genre than in the other genres charting in the same period. Most-used words are simply the genre’s commonest. Select a word to trace it above.</p>
         </div>
-        <div class="seg-toggle" id="gw-scope" role="group" aria-label="Period for genre words">
-          <span class="seg-label">Period</span>
-          <button type="button" data-scope="year" aria-pressed="true">This year</button>
-          <button type="button" data-scope="all" aria-pressed="false">All published charts</button>
+        <div class="seg-field" id="gw-scope" role="group" aria-labelledby="gw-scope-label">
+          <span class="seg-label" id="gw-scope-label">Period</span>
+          <span class="seg-toggle">
+            <button type="button" data-scope="year" aria-pressed="true">This year</button>
+            <button type="button" data-scope="all" aria-pressed="false">All published charts</button>
+          </span>
         </div>
       </header>
       <div class="chip-row gw-genres" id="gw-genres" role="group" aria-label="Genre, with its number of eligible songs"></div>
@@ -299,22 +352,27 @@
           <ol class="gw-list" id="gw-freq"></ol>
         </section>
       </div>
-      <p class="fine gw-key"><span aria-hidden="true">◆</span> distinctive but not among the most-used words: what TF-IDF adds. <span aria-hidden="true">○</span> among the most-used words but not the distinctive ones: common across genres. Eligible songs have usable English lyrics; a song with two genre tags counts in both. Source: <a href="../billboard-year-end/data/lyric_keywords_1959-2026.csv">lyric_keywords_1959-2026.csv</a>.</p>
       <p class="fine" id="gw-note"></p>
+      <p class="chart-foot"><span class="cf-src">Sources: lyric transcripts from Genius and others; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-keywords">About this chart</button></p>
+      <div class="about" id="about-keywords" role="region" aria-label="About this chart: genre keywords" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Distinctive</b> ranks words by TF-IDF (Salton &amp; Buckley 1988). Each genre in the period counts as one document. A word’s term frequency is its pooled share of the genre’s words, and its weight is ln((1 + G) / (1 + df)) + 1, where G is the number of genres in the period and df the number that use the word. A word needs at least two eligible songs. A high score means relative distinctiveness under this formula, not a statistical test or exclusive use.</p>
+        <p><b>Most used</b> ranks words by their mean rate per song, in uses per 1,000 words. Eligible songs have usable English lyrics, and a song with two genre tags counts in both. “All published charts” pools 1959–2025, counts a song that charted in several years once, and leaves out the 2026 estimate. Lists drawn from fewer than 10 songs are flagged.</p>
+        <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1016/0306-4573%2888%2990021-0" target="_blank" rel="noopener">Salton &amp; Buckley (1988) <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/lyric_keywords_1959-2026.csv" target="_blank" rel="noopener">lyric_keywords_1959-2026.csv <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/scripts/measure_lyrics.py" target="_blank" rel="noopener">measure_lyrics.py <span aria-hidden="true">↗</span></a></p>
+      </div>
     </section>
+    </details>
 
     <details class="table-view">
       <summary id="words-table-summary">Table view: the year’s 60 words</summary>
       <div class="table-scroll"><table id="words-table"></table></div>
     </details>
-    <p class="fine words-note">Words come from the cleaned Hit Atlas lyric index (<code>lyric_term_index.json</code>, <code>lyric_year_words.csv</code>): usable lyrics estimated to be English, with Genius page text, section markers, and bracketed labels removed and repeated lines kept. A song that charts in two years counts in both.</p>
   </section>
 
   <!-- TRACK 03 ─────────────────────────────────────────── -->
   <section id="origins" class="chapter" aria-labelledby="origins-title">
-    <div class="chapter-spine" aria-hidden="true">Track 03 · Who sang them</div>
     <header class="chapter-head">
-      <p class="kicker"><span class="track-badge">Track 03</span> Artist origins · credited performers</p>
+      <p class="track-mark">Track 03</p>
       <h2 id="origins-title">How American is the American chart?</h2>
       <p class="dek" id="origins-dek"></p>
     </header>
@@ -333,12 +391,15 @@
       <figcaption class="panel-head panel-head-row">
         <div>
           <h3 id="strip-title">Artists from outside the U.S., share of each year’s credited artists</h3>
-          <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S. Drag across the bars to choose years, or click one year.</p>
+          <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S.</p>
+          <p class="hint">Drag across the bars to choose years, or click one year. The map below follows.</p>
         </div>
-        <div class="seg-toggle" id="strip-measure" role="group" aria-label="Count origins by">
-          <span class="seg-label">Count</span>
-          <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
-          <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
+        <div class="seg-field" id="strip-measure" role="group" aria-labelledby="strip-measure-label">
+          <span class="seg-label" id="strip-measure-label">Count by</span>
+          <span class="seg-toggle">
+            <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
+            <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
+          </span>
         </div>
       </figcaption>
       <div class="strip-wrap">
@@ -346,16 +407,30 @@
         <p id="origin-strip-desc" class="sr-only"></p>
         <p class="fine strip-note" id="strip-note" aria-live="polite"></p>
       </div>
+      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-strip">About this chart</button></p>
+      <div class="about" id="about-strip" role="region" aria-label="About this chart: artists from outside the U.S." hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Reading it.</b> Each bar is one year: the share of its credited artists with a documented origin who came from outside the U.S. The dark part is the U.K. <b>Artists</b> counts each credited artist once a year, however many hits they had. <b>Chart entries</b> counts each entry once, split across its credited artists, so an act with several hits counts several times. <span id="origins-gap-note"></span></p>
+        <p><b>Origins.</b> A performer’s birthplace, or a group’s formation place or documented origin, from Wikidata and artist biographies. It isn’t citizenship, ancestry or residence. Shares leave out artists with no documented origin, and three credit fragments (“the”, “cast”, “:”) are dropped.</p>
+        <p><b>Related research.</b> Verboord &amp; Brandellero (2018) used national singles charts from 1960 to 2010 to study how popular music crosses borders. Hit Atlas measures something narrower: the documented origins of artists on one U.S. chart. <span id="rr-origins"></span></p>
+        <p class="about-src"><b>Sources.</b> <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> · <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1177/0093650215623834" target="_blank" rel="noopener">Verboord &amp; Brandellero (2018) <span aria-hidden="true">↗</span></a></p>
+      </div>
     </figure>
     <p class="origin-summary" id="origin-summary" aria-live="polite"></p>
 
     <figure class="panel panel-map" id="artist-map">
       <figcaption class="panel-head">
         <h3 id="map-title">Where the artists came from</h3>
-        <p class="panel-sub">Each record is one origin, sized by distinct credited artists: a performer’s birthplace, or a group’s formation place or documented origin. Records are nudged apart so none overlap. Select one to see its artists.</p>
+        <p class="panel-sub">Each circle is one origin. Its area is that place’s share of the chosen years’ artists, on a fixed scale, so circles grow and shrink as you change the years. Select a country to see its artists.</p>
       </figcaption>
       <div class="map-wrap"><svg id="origin-map" role="group" aria-label="Map of artist origins"></svg></div>
       <div class="map-legend" id="map-legend"></div>
+      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; land from Natural Earth</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-map">About this chart</button></p>
+      <div class="about" id="about-map" role="region" aria-label="About this chart: where the artists came from" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Reading it.</b> A circle’s area is proportional to its place’s share of the artists with a documented origin in the chosen years; the key shows sizes for 1%, 10% and 50%. The scale stays fixed, so the same size means the same share in any period. Each artist counts once in a period, however many years they charted. Circles are nudged apart so none overlap, so one can sit a little off its country. Barbados, the Isle of Man, Singapore and St. Vincent are too small for the basemap; their circles sit at their coordinates.</p>
+        <p class="about-src"><b>Map and sources.</b> Equal Earth projection (<a href="https://doi.org/10.1080/13658816.2018.1504949" target="_blank" rel="noopener">Šavrič, Patterson &amp; Jenny (2019) <span aria-hidden="true">↗</span></a>) on <a href="https://github.com/nvkelso/natural-earth-vector" target="_blank" rel="noopener">Natural Earth <span aria-hidden="true">↗</span></a> land. Origins from <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> and <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a>; aggregation in <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a>.</p>
+      </div>
     </figure>
 
     <div class="origin-detail">
@@ -365,10 +440,16 @@
           <label class="inline-select"><span class="sr-only">Origin</span><select id="origin-select"></select></label>
         </div>
         <p class="panel-sub" id="tree-head"></p>
-        <p class="panel-sub">Tile area is the artist’s credited chart appearances in these years (one per entry, per credited artist). Color is the artist’s main chart genre, using Track 01’s genre colors.</p>
+        <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
         <div id="origin-tree" class="origin-tree"></div>
         <div class="tree-legend" id="tree-legend"></div>
-        <p class="fine">Genres come from each song’s chart tags in the Perot dataset, which often files British Invasion hits under Country.</p>
+        <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-tree">About this chart</button></p>
+        <div class="about" id="about-tree" role="region" aria-label="About this chart: artists from one origin" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Reading it.</b> Each tile is one artist from the selected origin. Its area is the artist’s credited chart appearances in the chosen years; each co-credited artist gets one appearance per entry. Its color is the artist’s main chart genre, from the genre tags in Track 01. The tiles use a squarified layout (Bruls, Huizing &amp; van Wijk 2000).</p>
+          <p><b>Names.</b> Hit Atlas files the credit “Paul &amp; Linda McCartney” under the name “Paul”; the artist panel shows the Wikipedia title where it differs.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1007/978-3-7091-6783-0_4" target="_blank" rel="noopener">Bruls, Huizing &amp; van Wijk (2000) <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a></p>
+        </div>
       </section>
       <aside class="panel panel-artist" aria-labelledby="artist-title">
         <div class="tree-top">
@@ -383,95 +464,190 @@
       <summary id="origin-table-summary">Table view: origins</summary>
       <div class="table-scroll"><table id="origin-table"></table></div>
     </details>
-    <p class="fine origin-note">Origins come from Wikidata birthplaces (P19) and group formation places (P740), plus documented artist biographies. Three credit fragments in the artist table (“the”, “cast”, “:”) are left out. Hit Atlas files the credit “Paul &amp; Linda McCartney” under the name “Paul”; the panel shows the Wikipedia title where it differs.</p>
   </section>
 
   <!-- TRACK 04 ─────────────────────────────────────────── -->
   <section id="sound" class="chapter" aria-labelledby="sound-title">
-    <div class="chapter-spine" aria-hidden="true">Track 04 · Sad words, happy sound</div>
     <header class="chapter-head">
-      <p class="kicker"><span class="track-badge">Track 04</span> Sound · 2021–2026 · audio features of the matched recordings</p>
+      <p class="track-mark">Track 04</p>
       <h2 id="sound-title">Do sad songs sound sad?</h2>
-      <p class="dek" id="sound-dek"></p>
+      <p class="dek">“Last Christmas” sounds upbeat. Why do its lyrics feel so sad?</p>
     </header>
 
-    <div class="controls" role="group" aria-label="Choose years, a sound feature and a grouping">
-      <div class="chip-row" id="sound-years" role="group" aria-label="Years"></div>
-      <label class="range-picker"><span>Feature</span><select id="sound-feature"></select></label>
-      <div class="seg-toggle" id="sound-group" role="group" aria-label="Rows">
-        <span class="seg-label">Rows</span>
-        <button type="button" data-group="feeling" aria-pressed="true">Lyric feeling</button>
-        <button type="button" data-group="genre" aria-pressed="false">Genre</button>
+    <div class="controls" role="group" aria-label="Choose years">
+      <div class="year-picker">
+        <button type="button" class="icon-btn" id="sound-prev" aria-label="Previous year">◀</button>
+        <label class="sr-only" for="sound-year">Years</label>
+        <select id="sound-year"></select>
+        <button type="button" class="icon-btn" id="sound-next" aria-label="Next year">▶</button>
       </div>
     </div>
 
-    <div class="sound-tiles" id="sound-tiles" aria-live="polite"></div>
-
-    <figure class="panel panel-swarm">
+    <figure class="panel panel-compare sound-tiles" id="sound-tiles">
       <figcaption class="panel-head">
-        <h3 id="swarm-title">Every song’s sound, by what its lyrics feel</h3>
-        <p class="panel-sub">Each dot is one song at its exact value; dots only shift up or down to avoid overlapping. The black tick marks each row’s median. Select a dot to open the record and listen.</p>
+        <h3 id="compare-title">What share of each group sounds bright?</h3>
+        <p class="panel-sub">Each row holds the songs whose lyric text is mostly sad or angry, or mostly joyful or loving. A recording counts as bright-sounding when its audio valence, a 0–1 estimate of how positive it sounds, is above 0.5.</p>
+        <p class="hint">Choose a year above, then open a song below that breaks the pattern.</p>
       </figcaption>
-      <div class="swarm-wrap"><svg id="sound-swarm" role="img"></svg></div>
-      <p class="fine" id="sound-coverage"></p>
+      <div class="compare" id="compare-rows" aria-live="polite"></div>
+      <p class="fine" id="compare-note"></p>
+      <p class="chart-foot"><span class="cf-src">Sources: audio valence from ReccoBeats; lyric feelings labeled by Astra</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-compare">About this chart</button></p>
+      <div class="about" id="about-compare" role="region" aria-label="About this chart: bright-sounding songs by lyric feeling" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>The groups.</b> From Astra’s labels: songs with at least 50% of their lyric text sad or angry (top row), or joyful or loving (bottom row). Songs that reach neither cutoff are left out.</p>
+        <p><b>Bright-sounding</b> means a valence above 0.5 on ReccoBeats’ 0–1 scale. Valence is a model’s estimate of how positive a recording sounds, not a listener rating or a measure of timbre. The 50% and 0.5 cutoffs are project choices.</p>
+        <p><b>The songs.</b> <span id="m-sound-coverage"></span> Each song counts once, at its best rank; ties go to the earlier year. Earlier years have only a few dozen matches, so the chapter starts in 2021. The 2026 estimate is partial, and its matched audio leans toward higher-ranked songs.</p>
+        <p><b>Related research.</b> Naseri et al. (2022) studied about a million songs with mood labels drawn from listeners’ playlists and found that whether lyrics or acoustics predicted a mood better depended on the mood. That supports treating a lyric’s feeling and a recording’s sound as separate signals. The shares in this chart are Hit Atlas’s own results. <span id="rr-sound"></span></p>
+        <p class="about-src"><b>Sources.</b> <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/audio_features.csv" target="_blank" rel="noopener">audio_features.csv <span aria-hidden="true">↗</span></a> · <a href="js/sound.js" target="_blank" rel="noopener">sound.js <span aria-hidden="true">↗</span></a> · <a href="https://arxiv.org/abs/2207.05680" target="_blank" rel="noopener">Naseri et al. (2022) <span aria-hidden="true">↗</span></a></p>
+      </div>
     </figure>
 
     <div class="exceptions">
       <section class="panel" aria-labelledby="exc-sad-title">
         <h3 id="exc-sad-title">Sad words, bright sound</h3>
-        <p class="panel-sub">At least 60% sad or angry lyric text and valence above 0.5, highest first.</p>
+        <p class="panel-sub">Strongly sad or angry lyrics, a stricter cutoff than the comparison above, with valence above 0.5. Highest valence first.</p>
         <ol id="exc-sad" class="exc-list"></ol>
       </section>
       <section class="panel" aria-labelledby="exc-glad-title">
         <h3 id="exc-glad-title">Bright words, dark sound</h3>
-        <p class="panel-sub">At least 60% joyful or loving lyric text and valence at or below 0.5, lowest first.</p>
+        <p class="panel-sub">Strongly joyful or loving lyrics with valence at or below 0.5. Lowest valence first.</p>
         <ol id="exc-glad" class="exc-list"></ol>
       </section>
     </div>
 
+    <figure class="panel panel-swarm">
+      <figcaption class="panel-head">
+        <h3 id="swarm-title">How the sound differs by what the lyrics feel</h3>
+        <div class="explore-controls">
+          <label class="range-picker"><span>Feature</span><select id="sound-feature"></select></label>
+          <div class="seg-field" id="sound-group" role="group" aria-labelledby="sound-group-label">
+            <span class="seg-label" id="sound-group-label">Group by</span>
+            <span class="seg-toggle">
+              <button type="button" data-group="feeling" aria-pressed="true">Main lyric feeling</button>
+              <button type="button" data-group="genre" aria-pressed="false">Genre</button>
+            </span>
+          </div>
+          <div class="seg-field" id="sound-view" role="group" aria-labelledby="sound-view-label">
+            <span class="seg-label" id="sound-view-label">Show</span>
+            <span class="seg-toggle">
+              <button type="button" data-view="summary" aria-pressed="true">Summary</button>
+              <button type="button" data-view="songs" aria-pressed="false">Every song</button>
+            </span>
+          </div>
+        </div>
+        <p class="panel-sub" id="swarm-sub"></p>
+      </figcaption>
+      <p class="sound-takeaway" id="sound-takeaway" aria-live="polite"></p>
+      <p class="sum-key" id="sound-key"></p>
+      <div class="swarm-wrap">
+        <svg id="sound-summary" role="img"></svg>
+        <svg id="sound-swarm" role="img" style="display:none"></svg>
+      </div>
+      <p class="sound-corr" id="sound-corr"></p>
+      <p class="chart-foot"><span class="cf-src">Sources: audio features from ReccoBeats; lyric feelings labeled by Astra; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-explore">About this chart</button></p>
+      <div class="about" id="about-explore" role="region" aria-label="About this chart: how the sound differs" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Summary.</b> For each group, the dot is the median and the bar the middle half of its songs (25th to 75th percentile). The dashed line is the median of all songs, and the shaded band is the range where the highest and lowest groups overlap. Groups under 10 songs are drawn but left out of the takeaway. Grouped by genre, a song counts in each of its tags.</p>
+        <p><b>Every song.</b> One dot per song at its exact value; up and down only separates dots, and the tick marks the median. Select a dot to open its record.</p>
+        <p><b>The correlation note</b> uses Pearson’s r between each of the four lyric-feeling shares and each of the four 0–1 audio features, 16 pairs in all, and names the strongest. It reports barely any link when r is within 0.1 of zero, a weak link within 0.3, a moderate link within 0.5, and a strong link beyond that. These are rules of thumb, not significance tests. r² is the share of variation the two measures have in common. A single year has under 100 songs, so its strongest pair can run high by chance.</p>
+        <p class="about-src"><b>Sources.</b> <a href="https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/correlat.htm" target="_blank" rel="noopener">NIST correlation formula <span aria-hidden="true">↗</span></a> · <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="js/sound.js" target="_blank" rel="noopener">sound.js <span aria-hidden="true">↗</span></a></p>
+      </div>
+    </figure>
+
     <details class="table-view">
       <summary id="sound-table-summary">Table view</summary>
+      <div class="sum-scroll"><table id="sound-summary-table" class="sum-table"></table></div>
       <div class="table-scroll"><table id="sound-table"></table></div>
     </details>
-    <p class="fine sound-note">Audio features come from ReccoBeats for the recording matched to each chart entry (<code>audio_features.csv</code>). Valence, energy, danceability, and acousticness are 0–1 model scores; tempo is in beats per minute and loudness in decibels. Audio is matched for 553 of the 600 entries from 2021 to 2026 but only a few dozen earlier ones, so this chapter starts in 2021. Lyric feelings come from Astra’s segment annotations in Track 01. A song’s main feeling is the label with the largest share of its lyric text. The correlation tile compares the four lyric feeling shares with valence, energy, danceability, and acousticness. “Open in Spotify” links go to the matched recording.</p>
   </section>
 
   <!-- TRACK 05 ─────────────────────────────────────────── -->
   <section id="shelf" class="chapter" aria-labelledby="shelf-title">
-    <div class="chapter-spine" aria-hidden="true">Track 05 · The shelf</div>
     <header class="chapter-head">
-      <p class="kicker"><span class="track-badge">Track 05</span> Every chart entry · 1959–2026</p>
-      <h2 id="shelf-title">Pull any record off the shelf.</h2>
-      <p class="dek">Every Year-End Hot 100 entry, newest first. Matched recordings come in their picture sleeves; every other single sits in a printed company sleeve with its lyric record peeking out. Search by title or artist, then pull one out to read its lyric, compare its sound, and listen.</p>
+      <p class="track-mark">Track 05</p>
+      <h2 id="shelf-title">Can you find your song?</h2>
+      <p class="dek">Browse by year or search all years by song or artist.</p>
     </header>
     <div class="shelf-controls">
+      <div class="year-picker">
+        <button type="button" class="icon-btn" id="shelf-prev" aria-label="Earlier year">◀</button>
+        <label class="sr-only" for="shelf-year">Shelf year</label>
+        <select id="shelf-year"></select>
+        <button type="button" class="icon-btn" id="shelf-next" aria-label="Later year">▶</button>
+      </div>
       <form class="shelf-search" id="shelf-search" role="search">
         <label for="shelf-q" class="sr-only">Search the shelf by song title or artist</label>
         <input id="shelf-q" type="search" placeholder="Search by song or artist, e.g. Supremes" autocomplete="off" spellcheck="false">
         <button class="btn btn-ink" type="submit">Find</button>
       </form>
-      <label class="range-picker shelf-jump"><span class="sr-only">Jump to a year</span><select id="shelf-jump"></select></label>
     </div>
     <p class="shelf-count" id="shelf-count" role="status" aria-live="polite"></p>
-    <div class="shelf-window" id="shelf-window" role="region" aria-label="Record shelf. Arrow keys move between records; Enter opens one.">
-      <div class="shelf-inner" id="shelf-inner"></div>
+    <div class="shelf-head"><span class="shelf-year" id="shelf-head-label"></span><span class="shelf-n" id="shelf-head-n"></span></div>
+    <div class="shelf-grid" id="shelf-grid" role="group" aria-label="Records. Arrow keys move between records; Enter opens one."></div>
+    <div class="more-bar" hidden>
+      <button type="button" class="btn btn-line more-btn" id="shelf-more" aria-controls="shelf-grid" hidden></button>
+      <button type="button" class="btn btn-line more-btn" id="shelf-fewer" aria-controls="shelf-grid" hidden></button>
     </div>
-    <p class="fine" id="shelf-note"></p>
+    <p class="chart-foot"><span class="cf-src">Source: cover art, previews and links from Spotify</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-shelf">About the sleeves</button></p>
+    <div class="about" id="about-shelf" role="region" aria-label="About the record sleeves" hidden>
+      <button type="button" class="about-close" aria-label="Close this note">×</button>
+      <p id="shelf-note"></p>
+      <p>“Open in Spotify” links, in-page previews and cover art appear only for recordings matched in Hit Atlas’s audio table, and they come from Spotify. Other songs offer a Spotify search, labeled as a search.</p>
+      <p class="about-src"><b>Sources.</b> <a href="../billboard-year-end/data/audio_features.csv" target="_blank" rel="noopener">audio_features.csv <span aria-hidden="true">↗</span></a> · <a href="js/shelf.js" target="_blank" rel="noopener">shelf.js <span aria-hidden="true">↗</span></a></p>
+    </div>
   </section>
 
   <!-- DATA & METHOD ────────────────────────────────────── -->
   <section id="notes" class="chapter chapter-notes" aria-labelledby="notes-title">
     <h2 id="notes-title">Data &amp; method</h2>
-    <div class="notes-grid">
-      <div>
-        <p><b>Chart.</b> U.S. Billboard Year-End Hot 100 for 1959–2025, from annual transcriptions. 2026 is a project estimate from 48 weekly Hot 100 charts through November 28, 2026. It is drawn with dashed lines and hollow marks.</p>
-        <p><b>Feelings.</b> A language model labeled 53,950 lyric segments from 6,301 songs, reading each song’s full lyric for context. Each song’s share is the fraction of its lyric text, by character position, in each label. A year averages its annotated songs equally, so a song that charted in two years counts in both. Frustration counts as anger. Contempt, fear, gratitude, surprise, disgust, and neutral are grouped as “other.” These are model annotations of lyric text, not listener measurements.</p>
-      </div>
-      <div>
-        <p><b>Coverage.</b> Songs without usable lyrics are shown as plain grooves and excluded from the averages: instrumentals, missing transcripts, matches awaiting review, and compound singles. In Track 01, the gray bars under the line chart show each year’s annotated share.</p>
-        <p><b>Listening.</b> “Open in Spotify” links, in-page previews, and cover art appear only for recordings matched in Hit Atlas’s audio table. Other songs offer a clearly labeled Spotify search.</p>
-        <p><b>Files.</b> <a href="../billboard-year-end/data/emotion/annual_emotion_summary.csv">annual_emotion_summary.csv</a> · <a href="../billboard-year-end/data/emotion/segment_emotions.csv">segment_emotions.csv</a> · <a href="../billboard-year-end/data/genres.csv">genres.csv</a> · <a href="../billboard-year-end/data/README.md">data dictionary</a> · <a href="../billboard-year-end/scripts/build_atlas_data.py">build script</a></p>
-      </div>
+    <p class="notes-lede" id="notes-counts">Hit Atlas covers the U.S. Billboard Year-End Hot 100 from 1959 to 2025, plus a 2026 estimate.</p>
+    <p class="notes-lede">Under every chart, a source line names where its data comes from, and “About this chart” opens a note on how to read it and how it was measured. This section covers the data behind all of them.</p>
+    <div class="notes-cols">
+      <section class="note" id="m-data" aria-labelledby="m-data-h">
+        <h3 id="m-data-h">Charts and coverage</h3>
+        <p>The charts are the U.S. Billboard Year-End Hot 100 for 1959–2025. The 2026 chart is a project estimate from 48 weekly Hot 100 charts through the chart dated November 28, 2026. It is not an official Year-End chart, and the page draws it with dashed lines and hollow marks.</p>
+        <p>Songs without usable lyrics appear as plain grooves and are left out of the averages: instrumentals, missing transcripts, matches awaiting review, and combined singles. In Track 01, the gray bars under the line chart show each year’s annotated share.</p>
+        <p class="note-files"><a href="../billboard-year-end/data/README.md">Data dictionary</a> · <a href="../billboard-year-end/scripts/build_atlas_data.py">build_atlas_data.py</a></p>
+      </section>
+
+      <section class="note" id="m-lyrics" aria-labelledby="m-lyrics-h">
+        <h3 id="m-lyrics-h">Lyrics and Astra’s labels</h3>
+        <p>Lyric transcripts come from Genius and supplemental sources, matched to each chart entry; the data dictionary lists them. Astra, a language model, read each song’s whole lyric, then labeled each segment with a main feeling, any secondary feelings, and a sarcasm flag. The labels are a model’s reading of the text, not a human benchmark and not how listeners feel.</p>
+        <p>Hit Atlas publishes where each segment sits in a lyric and how Astra labeled it, not the lyric text. In any song’s record, select a segment to see its label and Astra’s note.</p>
+        <p class="note-files"><a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins" target="_blank" rel="noopener">Annotation protocol <span aria-hidden="true">↗</span></a></p>
+      </section>
+
+      <section class="note" id="m-recordings" aria-labelledby="m-recordings-h">
+        <h3 id="m-recordings-h">Recordings</h3>
+        <p>Audio features come from ReccoBeats for the recording matched to each chart entry. Matches are dense from 2021 on and sparse before, which is why Track 04 starts in 2021. Previews, “Open in Spotify” links and cover art appear only for matched recordings and come from Spotify.</p>
+        <p class="note-files"><a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/audio_features.csv" target="_blank" rel="noopener">audio_features.csv <span aria-hidden="true">↗</span></a></p>
+      </section>
+
+      <section class="note note-refs" id="m-refs" aria-labelledby="m-refs-h">
+        <h3 id="m-refs-h">References</h3>
+        <h4>Data, code, and methods</h4>
+        <ul class="refs">
+          <li>Perot, <i>Billboard Annual Charts 1946–2023</i>, Harvard Dataverse. <a href="https://doi.org/10.7910/DVN/KRQMKU">doi.org/10.7910/DVN/KRQMKU</a></li>
+          <li>Hit Atlas at commit e63e9cf: <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/README.md">data dictionary</a>, <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/README.md">source and matching notes</a>, <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins">emotion annotation protocol</a>, <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/scripts/build_atlas_data.py">build_atlas_data.py</a>.</li>
+          <li>ReccoBeats, <a href="https://reccobeats.com/docs/apis/get-track-audio-features">track audio features</a>. NIST/SEMATECH, <a href="https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/correlat.htm">correlation</a> (Dataplot reference).</li>
+          <li>Salton, G., &amp; Buckley, C. (1988). Term-weighting approaches in automatic text retrieval. <i>Information Processing &amp; Management</i>. <a href="https://doi.org/10.1016/0306-4573%2888%2990021-0">doi.org/10.1016/0306-4573(88)90021-0</a></li>
+          <li>Wikidata, <a href="https://www.wikidata.org/wiki/Property:P19">P19</a> and <a href="https://www.wikidata.org/wiki/Property:P740">P740</a>. <a href="https://github.com/nvkelso/natural-earth-vector">Natural Earth</a> vector data.</li>
+          <li>Šavrič, B., Patterson, T., &amp; Jenny, B. (2019; online 2018). The Equal Earth map projection. <i>International Journal of Geographical Information Science</i>. <a href="https://doi.org/10.1080/13658816.2018.1504949">doi.org/10.1080/13658816.2018.1504949</a></li>
+          <li>Bruls, M., Huizing, K., &amp; van Wijk, J. J. (2000). Squarified treemaps. <i>Data Visualization 2000</i>. <a href="https://doi.org/10.1007/978-3-7091-6783-0_4">doi.org/10.1007/978-3-7091-6783-0_4</a></li>
+          <li>Cleveland, W. S., &amp; McGill, R. (1984). Graphical perception. <i>Journal of the American Statistical Association</i>. <a href="https://doi.org/10.1080/01621459.1984.10478080">doi.org/10.1080/01621459.1984.10478080</a></li>
+          <li>Heer, J., &amp; Bostock, M. (2010). Crowdsourcing graphical perception. <i>CHI 2010</i>. <a href="https://doi.org/10.1145/1753326.1753357">doi.org/10.1145/1753326.1753357</a></li>
+          <li>Bostock, M., Ogievetsky, V., &amp; Heer, J. (2011). D3: Data-Driven Documents. <i>IEEE InfoVis</i>. <a href="https://ieeevis.org/year/2011/paper/infovis/d3-data-driven-documents">ieeevis.org</a>. The word bubbles use <a href="https://d3js.org/d3-force/collide">d3-force collide</a>.</li>
+        </ul>
+        <h4>Related research</h4>
+        <ul class="refs refs-related">
+          <li><b>The word “love.”</b> Brand, Acerbi, &amp; Mesoudi (2019), “Cultural evolution of emotional expression in 50 years of song lyrics,” <i>Evolutionary Human Sciences</i>: in 4,913 Billboard Hot 100 songs from 1965 to 2015, the word “love” more than halved (their Figure 1). They pool words across songs, while Hit Atlas weights each song equally. <a href="https://doi.org/10.1017/ehs.2019.11">doi.org/10.1017/ehs.2019.11</a></li>
+          <li><b>Romantic themes.</b> Studies of romantic themes in whole songs are mixed, and they measure something different from Astra’s segment-level Love label. Madanikia &amp; Bartholomew (2014), <i>SAGE Open</i>, coded 360 Billboard year-end top-40 songs from 1971 to 2011 and found that romantic-love themes declined. <a href="https://journals.sagepub.com/doi/pdf/10.1177/2158244014547179">doi.org/10.1177/2158244014547179</a></li>
+          <li><b>Lyric length and repetition.</b> Parada-Cabaleiro et al. (2024), <i>Scientific Reports</i>, and its correction. Related to Track 02’s length panel, not a test of it. <a href="https://doi.org/10.1038/s41598-024-55742-x">doi.org/10.1038/s41598-024-55742-x</a> · <a href="https://doi.org/10.1038/s41598-024-62519-9">correction</a></li>
+          <li><b>Genre and style.</b> Mauch, MacCallum, Levy, &amp; Leroi (2015), <i>Royal Society Open Science</i>, classified the audio of about 17,000 Hot 100 recordings and found rapid changes in style around 1964, 1983, and 1991. Their styles come from audio, not from Perot’s tags, and they can’t confirm the artist-origin peak in Track 03. <a href="https://doi.org/10.1098/rsos.150081">doi.org/10.1098/rsos.150081</a></li>
+          <li><b>Origins.</b> Verboord &amp; Brandellero (2018), <i>Communication Research</i>, study the international flow of popular music across national charts. Hit Atlas measures something narrower: the documented origins of artists on one U.S. chart. <a href="https://doi.org/10.1177/0093650215623834">doi.org/10.1177/0093650215623834</a></li>
+          <li><b>Lyrics, sound, and mood.</b> Naseri, Reddy, Correia, Karlgren, &amp; Jones (2022), “The Contribution of Lyrics and Acoustics to Collaborative Understanding of Mood,” arXiv: across nearly a million songs with mood labels drawn from listeners’ playlists, whether lyrics or acoustics mattered more depended on the mood. <a href="https://arxiv.org/abs/2207.05680">arxiv.org/abs/2207.05680</a></li>
+        </ul>
+      </section>
     </div>
   </section>
 
@@ -488,7 +664,7 @@
 </div>
 
 <footer class="site-foot">
-  <p>Hit Atlas · Billboard Year-End Hot 100, 1959–2026 · <a href="https://github.com/skyexry/hit-atlas">Repository</a> · <a href="../index.html">Earlier views</a></p>
+  <p>Hit Atlas · Billboard Year-End Hot 100, 1959–2025, and a 2026 estimate · <a href="https://github.com/skyexry/hit-atlas">Repository</a> · <a href="../index.html">Earlier views</a></p>
 </footer>
 
 <div id="tooltip" class="tooltip" role="status" aria-live="polite" hidden></div>
@@ -507,10 +683,12 @@
       <p id="sd-record-desc" class="sr-only"></p>
       <div class="sd-reader">
         <div class="sd-reader-top">
-          <div class="seg-toggle" id="sd-modes" role="group" aria-label="Select the lyric by">
-            <span class="seg-label">Select</span>
-            <button type="button" data-mode="segment" aria-pressed="true">Segment</button>
-            <button type="button" data-mode="turn" aria-pressed="false">Full turn</button>
+          <div class="seg-field" id="sd-modes" role="group" aria-labelledby="sd-modes-label">
+            <span class="seg-label" id="sd-modes-label">Select by</span>
+            <span class="seg-toggle">
+              <button type="button" data-mode="segment" aria-pressed="true">Lyric segment</button>
+              <button type="button" data-mode="turn" aria-pressed="false">Full turn <span class="seg-hint">(one rotation)</span></button>
+            </span>
           </div>
           <div class="sd-turns" id="sd-turns" role="group" aria-label="Turns of the groove, outer edge to label" hidden></div>
         </div>
@@ -523,7 +701,14 @@
       </div>
     </div>
     <section class="sd-inspect" aria-labelledby="sd-ins-h">
-      <h3 class="micro" id="sd-ins-h">Selected part of the lyric</h3>
+      <div class="sd-ins-top">
+        <h3 class="micro" id="sd-ins-h">Lyric segment</h3>
+        <div class="sd-pager" id="sd-pager" role="group" aria-label="Step through the lyric" hidden>
+          <button type="button" class="pager-btn" id="sd-ins-prev"><span aria-hidden="true">◀</span> Previous</button>
+          <button type="button" class="pager-btn" id="sd-ins-next">Next <span aria-hidden="true">▶</span></button>
+        </div>
+      </div>
+      <p class="sd-ins-lead" id="sd-ins-lead" hidden></p>
       <div id="sd-inspector" class="sd-inspector"></div>
       <p id="sd-ins-status" class="sr-only" role="status" aria-live="polite"></p>
     </section>
@@ -534,6 +719,14 @@
     <section class="sd-cell sd-cell-sound"><h3 class="micro">Sound compared</h3><div id="sd-audio"></div></section>
   </div>
   <p class="sd-history" id="sd-history"></p>
+  <p class="chart-foot sd-method"><span class="cf-src">Sources: lyric labels by Astra; audio features from ReccoBeats; previews and cover art from Spotify</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-dialog">About this view</button></p>
+  <div class="about" id="about-dialog" role="region" aria-label="About this view" hidden>
+    <button type="button" class="about-close" aria-label="Close this note">×</button>
+    <p><b>The record.</b> Its groove runs from the lyric’s first line at the edge to its last at the label. Astra read the whole lyric, then labeled each segment; a segment takes the color of its main label, and dotted parts carry a sarcasm flag. A full turn is one rotation of the record, so outer turns hold more of the lyric than inner ones.</p>
+    <p><b>Section names</b> come from markers in the transcript. Where a local transcript fills a gap, a name may be inferred from repeated lines; inferred names are in italics. Lyric lines show only from local review files that line up with the annotation, and they are never published.</p>
+    <p><b>Sound compared</b> shows the matched recording’s ReccoBeats measures in their original units, against its chart year’s average (when at least 30 entries are matched) and one of its genres (at least 8). It is not a composite score. Previews, links and cover art come from Spotify.</p>
+    <p class="about-src"><b>Sources.</b> <a href="js/dialog.js" target="_blank" rel="noopener">dialog.js <span aria-hidden="true">↗</span></a> · <a href="https://github.com/skyexry/hit-atlas/blob/e63e9cf/billboard-year-end/data/emotion/README.md#preparation-and-joins" target="_blank" rel="noopener">Annotation protocol <span aria-hidden="true">↗</span></a> · <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a></p>
+  </div>
   <div class="sd-nav">
     <button type="button" class="btn btn-line" id="sd-prev">◀ Previous record</button>
     <button type="button" class="btn btn-ink" id="sd-crate" hidden>Open this year’s crate</button>

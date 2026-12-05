@@ -21,10 +21,10 @@ export const genreBucket = g => (NAMED_GENRES.includes(g) ? g : "Other");
 
 export const COLORS = {
   // The records are physical objects: vinyl, labels, and marks look the same in both themes.
-  vinyl: "#161412", vinyl2: "#26221d", grooveEmpty: "#3a352f", label: "#efe5cf", mark: "#f4efe6", labelInk: "#17140f",
+  vinyl: "#161412", vinyl2: "#26221d", grooveEmpty: "#3a352f", label: "#efe5cf", mark: "#fbfaf7", labelInk: "#17140f",
   // Page colours follow the theme; applyTheme() points them at the CSS custom properties.
-  paper: "#f4efe6", paper2: "#ebe4d6", paper3: "#e0d6c4", ink: "#17140f", ink2: "#4f483e", ink3: "#6b6357", rule: "#d4c9b6",
-  muted: "#d9d0c1", coverage: "#9f968a", elsewhere: "#a39a8d", land: "#e6decf", landHi: "#d6cab3", loveRef: "#c9bfae",
+  paper: "#fbfaf7", paper2: "#f1efea", paper3: "#e5e2db", ink: "#121212", ink2: "#444341", ink3: "#64635f", rule: "#d5d2ca",
+  muted: "#dcd9d1", coverage: "#9a978f", elsewhere: "#a19e96", land: "#ebe8e2", landHi: "#d8d4cb", loveRef: "#cdc9c0",
 };
 const THEMED = {
   paper: "--paper", paper2: "--paper-2", paper3: "--paper-3", ink: "--ink", ink2: "--ink-2", ink3: "--ink-3", rule: "--rule",
@@ -135,6 +135,17 @@ export async function loadAtlas(url) {
     return song;
   });
 
+  const songsById = new Map(songs.map(song => [song.id, song]));
+  raw.songs.forEach((record, i) => {
+    if (!record.annotationSourceId) return;
+    const source = songsById.get(record.annotationSourceId);
+    if (!source?.segments) throw new Error(`Missing annotation source for ${record.id}`);
+    Object.assign(songs[i], {
+      annotationSourceId: source.id, segments: source.segments,
+      shares: source.shares, main: source.main, sarcasm: source.sarcasm,
+    });
+  });
+
   const years = raw.years.map(y => ({
     year: y.y, est: y.est, songs: y.songs, annotated: y.ann, entries: y.entries,
     annotatedEntries: y.annEntries, gaps: y.gaps, shares: y.s, sarcasm: y.sarcasm,
@@ -162,7 +173,7 @@ export async function loadAtlas(url) {
   return {
     meta, songs, years, entries, artists,
     yearMap: new Map(years.map(y => [y.year, y])),
-    segmentCount: songs.reduce((t, s) => t + (s.segments ? s.segments.length : 0), 0),
+    segmentCount: raw.songs.reduce((total, song) => total + (song.e?.length || 0), 0),
   };
 }
 

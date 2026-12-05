@@ -8,7 +8,7 @@ const regionName = new Intl.DisplayNames(["en"], { type: "region" });
 const SHORT = { US: "U.S.", GB: "U.K.", KR: "South Korea", NL: "Netherlands", DO: "Dominican Rep.", TT: "Trinidad & Tobago", VC: "St. Vincent", BA: "Bosnia" };
 const nameOf = code => regionName.of(code) || code;
 const shortName = code => SHORT[code] || nameOf(code);
-// Origins too small for the 110m basemap still get a record at their coordinates.
+// Origins too small for the 110m basemap still get a circle at their coordinates.
 const OFF_MAP = { BB: [-59.54, 13.19], IM: [-4.55, 54.24], SG: [103.82, 1.35], VC: [-61.2, 13.25] };
 const ORIGIN_LABEL = { b: "Born in", f: "Formed in", o: "From" };
 
@@ -77,7 +77,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   const all = periodStats(data, first, last);
   const facts = originFacts(yearly, all);
   const factsW = originFacts(yearlyW, all);
-  writeDek(facts, all);
+  writeDek(facts, all, yearly);
 
   const ERAS = [
     { id: "all", label: "All years", from: first, to: last },
@@ -184,6 +184,11 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       ? `Britain’s high is ${peakA.year} under both counts.`
       : `By entries, ${peakW.year} (${pct(ukW(peakW) * 100)}) edges ${peakA.year} (${pct(ukW(peakA) * 100)}), Britain’s high by artists (${pct(ukA(peakA) * 100)}).`;
     const named = gap.repeatsGB.slice(0, 2).map((r, i) => `${r.artist.name} (${r.entries.length}${i ? "" : " entries"})`).join(" and ");
+    const gapNote = document.getElementById("origins-gap-note");
+    if (gapNote) {
+      gapNote.textContent = `The two counts part most in ${gap.year}, when ${named} lift Britain from ${pct(ukA(gap) * 100, 0)} of artists to ${pct(ukW(gap) * 100, 0)} of entries. ` +
+        `${peakNote} They differ by 3 points or more in ${apart} of ${pub.length} years.`;
+    }
     function describe() {
       const f = factsNow();
       const entries = measure === "entries";
@@ -192,8 +197,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         ? "Artists from outside the U.S., share of each year’s chart entries"
         : "Artists from outside the U.S., share of each year’s credited artists";
       document.getElementById("strip-note").textContent = entries
-        ? `Each chart entry counts once, split across its credited artists, so an act with several hits counts several times. The counts part most in ${gap.year}, when ${named} lift Britain from ${pct(ukA(gap) * 100, 0)} of artists to ${pct(ukW(gap) * 100, 0)} of entries. ${peakNote} The two counts differ by 3 points or more in ${apart} of ${pub.length} years.`
-        : `Each credited artist counts once a year, however many hits they had. Switch to chart entries to weight artists by their hits.`;
+        ? "Each chart entry counts once, split across its credited artists, so an act with several hits counts several times."
+        : "Each credited artist counts once a year, however many hits they had.";
       document.getElementById("origin-strip-desc").textContent =
         `Bar chart of the share of each year's ${entries ? "chart entries (split across credited artists)" : "credited artists"} with a documented origin outside the United States, ${first} to ${last}. ` +
         `The share peaked at ${pct(f.peak.share * 100, 0)} in ${f.peak.year}; Britain accounts for most of it in nearly every year. Use the era buttons or the From and To menus to choose years.`;
@@ -291,7 +296,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     return { update, resize: layout, init: layout() };
   }
 
-  // ── Map: one record per origin, sized by distinct artists ──
+  // ── Map: one plain circle per origin, sized by its share of artists. Records stay for songs only:
+  // at map scale, grooves and labels carried no data and read as noise. ──
   function originMap() {
     const svgNode = document.getElementById("origin-map");
     const svg = d3.select(svgNode);
@@ -321,12 +327,14 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     function update(s, animate = true) {
       if (!projection) return;
       const stats = s.stats;
-      const maxN = d3.max(stats.origins, o => o.artists.length) || 1;
-      const r = d3.scaleSqrt([0, maxN], [0, rMax]);
+      // Area is a place's share of the period's artists with a documented origin, on one fixed scale
+      // (a circle of radius rMax would be 100%), so a circle's size means the same thing in every period.
+      const share = o => (stats.known ? o.artists.length / stats.known : 0);
+      const r = d3.scaleSqrt([0, 1], [0, rMax]);
       const nodes = stats.origins.filter(o => centroid.has(o.code)).map(o => {
         const [x0, y0] = projection(centroid.get(o.code));
         const prev = positions.get(o.code);
-        return { ...o, x0, y0, x: prev ? prev[0] : x0, y: prev ? prev[1] : y0, r: Math.max(2.8, r(o.artists.length)) };
+        return { ...o, x0, y0, x: prev ? prev[0] : x0, y: prev ? prev[1] : y0, r: Math.max(2.8, r(share(o))) };
       });
       const sim = d3.forceSimulation(nodes)
         .force("x", d3.forceX(d => d.x0).strength(0.4))
@@ -351,9 +359,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
           const g = enter.append("g").attr("class", "origin-rec").attr("transform", d => `translate(${d.x},${d.y})`)
             .attr("role", "button").attr("tabindex", 0);
           g.append("circle").attr("class", "hit").attr("fill", "transparent");
-          g.append("circle").attr("class", "disc").attr("fill", COLORS.vinyl).attr("r", 0);
-          g.append("circle").attr("class", "groove").attr("fill", "none").attr("stroke", COLORS.grooveEmpty).attr("stroke-width", 1);
-          g.append("circle").attr("class", "lab").attr("fill", COLORS.label);
+          g.append("circle").attr("class", "o-dot").attr("r", 0);
           g.append("text").attr("class", "o-count").attr("text-anchor", "middle").attr("dy", "0.34em");
           g.append("text").attr("class", "o-name").attr("text-anchor", "middle");
           g.append("circle").attr("class", "ring").attr("fill", "none").attr("stroke", COLORS.ink).attr("stroke-width", 2.2);
@@ -365,11 +371,9 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       recs.attr("aria-label", d => `${nameOf(d.code)}: ${d.artists.length} artists, ${pct(d.artists.length / stats.known * 100)} of artists with a documented origin`);
       recs.transition().duration(t).attr("transform", d => `translate(${d.x},${d.y})`).attr("opacity", 1);
       recs.select(".hit").attr("r", d => Math.max(d.r + 3, 9));
-      recs.select(".disc").transition().duration(t).attr("r", d => d.r);
-      recs.select(".groove").attr("r", d => d.r * 0.7).attr("opacity", d => (d.r >= 7 ? 1 : 0));
-      recs.select(".lab").transition().duration(t).attr("r", d => (d.r >= 7 ? d.r * 0.36 : 0));
-      recs.select(".o-count").text(d => (d.r >= 19 ? d.artists.length : ""))
-        .style("font-size", d => `${Math.min(13, Math.max(9, d.r * 0.28))}px`);
+      recs.select(".o-dot").transition().duration(t).attr("r", d => d.r);
+      // The share prints inside any circle wide enough to hold it at chart-label size.
+      recs.select(".o-count").text(d => (d.r >= 14 ? pct(share(d) * 100, 0) : ""));
       recs.select(".o-name").attr("y", d => d.r + 12).text(d => (d.r >= 12 || d.code === s.origin ? shortName(d.code) : ""));
       recs.select(".ring").attr("r", d => d.r + 4).attr("opacity", d => (d.code === s.origin ? 1 : 0));
       recs.on("click", (evt, d) => setOrigin(d.code))
@@ -381,21 +385,19 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       recs.filter(d => d.code === s.origin).raise();
 
       title.textContent = `Where the ${periodText(s.from, s.to, data)} artists came from`;
-      const refs = [1, 10, 100, 1000].filter(v => v <= maxN).slice(-3);
       legend.replaceChildren(
-        el("span", { class: "ml-label", text: "Distinct artists" }),
-        ...refs.map(v => {
+        el("span", { class: "ml-label", text: "Share of artists, fixed scale" }),
+        ...[0.01, 0.1, 0.5].map(v => {
           const rr = Math.max(2.8, r(v));
           const s2 = document.createElementNS(SVGNS, "svg");
           s2.setAttribute("width", rr * 2 + 2); s2.setAttribute("height", rr * 2 + 2);
           s2.setAttribute("aria-hidden", "true");
           const c = document.createElementNS(SVGNS, "circle");
-          c.setAttribute("cx", rr + 1); c.setAttribute("cy", rr + 1); c.setAttribute("r", rr); c.setAttribute("fill", COLORS.vinyl);
+          c.setAttribute("cx", rr + 1); c.setAttribute("cy", rr + 1); c.setAttribute("r", rr); c.setAttribute("class", "o-dot");
           s2.append(c);
-          return el("span", { class: "ml-item" }, s2, String(v));
+          return el("span", { class: "ml-item" }, s2, `${v * 100}%`);
         }),
         el("span", { class: "ml-note", text: stats.unknown ? `${stats.unknown} artist${stats.unknown > 1 ? "s" : ""} with no documented origin ${stats.unknown > 1 ? "are" : "is"} not mapped.` : "Every artist in this period has a documented origin." }),
-        el("span", { class: "ml-note", text: "Barbados, the Isle of Man, Singapore and St. Vincent are too small for the basemap; their records sit at their coordinates." }),
       );
     }
     return { update, resize: layout, init: layout() };
@@ -406,8 +408,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     return [
       el("div", { class: "tt-head", text: nameOf(d.code) }),
       el("div", { class: "tt-sub", text: periodText(stats.from, stats.to, data) }),
-      tipRow(COLORS.vinyl, String(d.artists.length), `artists · ${pct(d.artists.length / stats.known * 100)} of those with a documented origin`),
-      tipRow(COLORS.vinyl, String(d.appearances), "chart appearances"),
+      tipRow(COLORS.ink, String(d.artists.length), `artists · ${pct(d.artists.length / stats.known * 100)} of those with a documented origin`),
+      tipRow(COLORS.ink, String(d.appearances), "chart appearances"),
       el("div", { class: "tt-note", text: `Top: ${top}` }),
     ];
   }
@@ -579,19 +581,28 @@ function originFacts(yearly, all) {
   }
   const us = all.byOrigin.get("US").artists.length, uk = all.byOrigin.get("GB").artists.length;
   return {
-    peak: { year: peak.year, share: share(peak), uk: peak.uk / peak.known, ukCount: peak.uk, known: peak.known },
+    peak: { year: peak.year, share: share(peak), uk: peak.uk / peak.known, ukCount: peak.uk, outside: peak.uk + peak.elsewhere, known: peak.known },
     low: best,
     usShare: us / all.known, ukCount: uk, foreign: all.known - us, originCount: all.origins.length,
   };
 }
 
-function writeDek(f, all) {
+// One lead finding. Every share uses the artists with a documented origin as its denominator.
+function writeDek(f, all, yearly) {
   const dek = document.getElementById("origins-dek");
-  const fraction = f.usShare >= 0.74 && f.usShare < 0.77 ? "Three of every four" : pct(f.usShare * 100, 0);
+  const fraction = f.usShare >= 0.74 && f.usShare < 0.77 ? "Three of every four" : `${pct(f.usShare * 100, 0)} of`;
   dek.replaceChildren(
-    `${fraction} credited artists since ${all.from} were born or formed in the U.S. (${pct(f.usShare * 100)}). `,
-    `The rest came from ${f.originCount - 1} other origins, but Britain alone supplied ${f.ukCount} of those ${f.foreign}. `,
-    `Outsiders peaked in ${f.peak.year}, at ${pct(f.peak.share * 100, 0)} of the chart’s artists (${pct(f.peak.uk * 100, 0)} British), then faded to under ${underPct(f.low.max)}% for ${f.low.to - f.low.from + 1} straight years (${f.low.from}–${f.low.to}).`);
+    `${fraction} credited artists with a documented origin since ${all.from} were born or formed in the U.S. `,
+    `The chart was least American in ${f.peak.year}, when `, el("b", { text: `${f.peak.outside} of its ${f.peak.known}` }),
+    ` artists with a known origin came from elsewhere, ${f.peak.ukCount} of them from Britain.`);
+  // Related research (Data & method): the peak beside the first British Invasion's high.
+  const rr = document.getElementById("rr-origins");
+  const share = d => (d.uk + d.elsewhere) / d.known;
+  const invasion = yearly.filter(d => !d.est && d.year >= 1964 && d.year <= 1969).reduce((m, d) => (!m || share(d) > share(m) ? d : m), null);
+  if (rr && invasion) {
+    rr.textContent = `In Hit Atlas, the share of artists from outside the U.S. peaks in ${f.peak.year} (${f.peak.outside} of ${f.peak.known} with a known origin, ${f.peak.ukCount} from the U.K.), ` +
+      `above the British Invasion high of ${invasion.year} (${invasion.uk + invasion.elsewhere} of ${invasion.known}, ${invasion.uk} from the U.K.).`;
+  }
 }
 
 // ── Geometry helpers ────────────────────────────────────────────────────

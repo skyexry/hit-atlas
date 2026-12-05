@@ -34,14 +34,23 @@ const songShares = song => (song.shares
 
 // ── Local lyric fixtures, checked against the published annotation ─────────
 let fixturesPromise = null;
-function loadFixtures() {
+async function loadLyricFixture(songId) {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return null;
   if (!fixturesPromise) {
     fixturesPromise = fetch(FIXTURES_URL, { cache: "no-store" })
-      .then(r => (r.ok ? r.json() : { songs: {} }))
-      .then(j => j.songs || {})
-      .catch(() => ({}));
+      .then(response => response.ok ? response.json() : null)
+      .catch(() => null);
   }
-  return fixturesPromise;
+  const fixtures = await fixturesPromise;
+  if (!fixtures) return null;
+  if (fixtures.songs?.[songId]) return fixtures.songs[songId];
+  if (fixtures.perSong === false) return null;
+  try {
+    const response = await fetch(`local/lyrics/${encodeURIComponent(songId)}.json`);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }
 // A transcript lines up when it has the same segments at the same lyric positions.
 // Published positions are rounded to 0.1%, so boundaries may differ by up to 0.11 points.
@@ -62,10 +71,15 @@ export function createSongDialog(data, store) {
   const rec = document.getElementById("sd-record");
   const $ = id => document.getElementById(id);
   const groove = largeGroove();
-  let list = [], idx = 0, source = "crate";
+  let list = [], idx = 0, source = "crate", inspectorRequest = 0;
   // Inspector state: one selection shared by the record, the strip, and the turn buttons.
-  const ins = { song: null, entry: null, mode: "segment", index: 0, fixture: null, align: { ok: false, kind: "none" }, labels: [] };
+  // annOpen: the reader's own choice for "Annotation details" on this song (null until they toggle it).
+  const ins = { song: null, entry: null, mode: "segment", index: 0, fixture: null, align: { ok: false, kind: "none" }, labels: [], annOpen: null };
   let hitLayer = null, selPath = null, groovePaths = [];
+  // Step through the lyric one segment (or turn) at a time, beside what is being read.
+  const pager = { box: $("sd-pager"), prev: $("sd-ins-prev"), next: $("sd-ins-next") };
+  pager.prev.addEventListener("click", () => select(ins.mode, ins.index - 1));
+  pager.next.addEventListener("click", () => select(ins.mode, ins.index + 1));
 
   // ── Section labels: published transcript markers first; a local fixture only fills gaps ──
   function sectionLabels(song, fixture, aligned) {
@@ -127,6 +141,7 @@ export function createSongDialog(data, store) {
     selPath.setAttribute("d", spiralPath(groove.sp, start, end));
     // Mode buttons, turn buttons, strip
     for (const b of document.querySelectorAll("#sd-modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === ins.mode));
+    $("sd-ins-h").textContent = ins.mode === "segment" ? "Lyric segment" : "Full turn · one rotation of the record";
     $("sd-turns").hidden = ins.mode !== "turn";
     [...$("sd-turns").querySelectorAll("button")].forEach((b, i) => {
       const on = ins.mode === "turn" && i === ins.index;
@@ -142,6 +157,16 @@ export function createSongDialog(data, store) {
       const target = ins.mode === "segment" ? stripBtns[ins.index] : $("sd-turns").querySelectorAll("button")[ins.index];
       target?.focus();
     }
+    // At either end, the pager button that can still move keeps the focus.
+    const unit = ins.mode === "segment" ? "segment" : "turn";
+    const last = ins.mode === "segment" ? ins.song.segments.length - 1 : groove.turns - 1;
+    const had = document.activeElement;
+    pager.prev.disabled = ins.index <= 0;
+    pager.next.disabled = ins.index >= last;
+    pager.prev.setAttribute("aria-label", `Previous ${unit}`);
+    pager.next.setAttribute("aria-label", `Next ${unit}`);
+    if (had === pager.next && pager.next.disabled && !pager.prev.disabled) pager.prev.focus();
+    if (had === pager.prev && pager.prev.disabled && !pager.next.disabled) pager.next.focus();
     placeRange(start, end);
     renderInspector(start, end, matching);
     if (announce) {
@@ -151,75 +176,102 @@ export function createSongDialog(data, store) {
     }
   }
 
-  function emotionChips(s) {
+  // The main label first: Astra's own word, with the feeling it counts toward when the two differ.
+  function mainChip(s) {
     const primary = FEELING[s.cat];
     const shown = s.astra ? cap(s.astra) : "Insufficient evidence";
-    const chips = [el("span", { class: "emo-chip primary", style: `--tone:${primary.color}`, title: s.astra && primary.label.toLowerCase() !== s.astra ? `Astra label “${s.astra}”, shown as ${primary.label.toLowerCase()}` : null },
-      el("i"), shown, s.astra && primary.label.toLowerCase() !== s.astra ? el("small", { text: ` · ${primary.label.toLowerCase()}` }) : null)];
-    if (s.secondary.length) {
-      chips.push(el("span", { class: "emo-also", text: "also" }));
-      for (const o of s.secondary) chips.push(el("span", { class: "emo-chip", style: `--tone:${FEELING[o.cat].color}` }, el("i"), cap(o.astra)));
-    }
-    if (s.sarcasm) chips.push(el("span", { class: "sarc-flag", text: "Sarcasm flagged" }));
-    return chips;
+    const differs = s.astra && primary.label.toLowerCase() !== s.astra;
+    return el("span", { class: "emo-chip primary", style: `--tone:${primary.color}` },
+      el("i"), shown, differs ? el("small", { text: ` · counts as ${primary.label.toLowerCase()}` }) : null);
   }
 
-  function labelBadge(i) {
-    const l = ins.labels[i];
-    if (!l) return el("span", { class: "sec-name" }, el("span", { class: "sec-text", text: `Segment ${i + 1}` }),
-      el("small", { class: "sec-src", text: "no section name" }));
-    return el("span", { class: `sec-name${l.source === "inferred" ? " inferred" : ""}` },
-      el("span", { class: "sec-text", text: l.text + (l.continues ? " (continued)" : "") }),
-      el("small", { class: "sec-src", text: l.source === "inferred" ? "section name inferred from repeated lines" : "section name marked in the transcript" }));
+  // A section name where the transcript has one; otherwise the segment's number.
+  function segName(i, { count = true } = {}) {
+    const l = ins.labels[i], n = ins.song.segments.length;
+    if (!l) return el("div", { class: "ins-title" }, el("span", { class: "sec-name" }, el("span", { class: "sec-text", text: `Segment ${i + 1} of ${n}` })));
+    return el("div", { class: "ins-title" },
+      el("span", { class: `sec-name${l.source === "inferred" ? " inferred" : ""}` }, el("span", { class: "sec-text", text: l.text + (l.continues ? " (continued)" : "") })),
+      count ? el("span", { class: "ins-count", text: `Segment ${i + 1} of ${n}` }) : null);
   }
+  const segNameText = i => (ins.labels[i] ? ins.labels[i].text + (ins.labels[i].continues ? " (continued)" : "") : `Segment ${i + 1}`);
 
   function lyricBlock(s) {
     if (!ins.align.ok) return null;
-    const text = ins.fixture.segments[s.i].text;
-    return el("p", { class: "ins-lyric", style: `--tone:${FEELING[s.cat].color}`, text });
+    return el("p", { class: "ins-lyric", style: `--tone:${FEELING[s.cat].color}`, text: ins.fixture.segments[s.i].text });
   }
 
-  function unavailableNote() {
+  // When the lines can't be shown, say so in plain words where they would be, and point to where
+  // a reader can find the words to check the label (a search, labeled as one).
+  function fallbackNote() {
     if (ins.align.ok) return null;
     if (ins.align.kind === "mismatch") {
-      return el("div", { class: "ins-unavailable" },
-        el("b", { text: "Lyric lines hidden: the transcript doesn’t line up with this annotation." }),
-        ` ${ins.align.reason}, so lines could land under the wrong emotion or section. Positions, emotions, and flags below come from the annotation.`);
+      return el("p", { class: "ins-unavailable" }, "Lyric lines are hidden for this song: the local transcript doesn’t line up with the annotation, so lines could land under the wrong feeling. The position and labels above come from the annotation.");
     }
-    return el("div", { class: "ins-unavailable" },
-      el("b", { text: "Lyric lines aren’t available for this song." }),
-      " Hit Atlas publishes each segment’s position, labels, and flags, not the lyric text. Positions are shares of the lyric’s characters.");
+    const q = encodeURIComponent(`${ins.entry.title} ${ins.entry.artist}`);
+    return el("p", { class: "ins-unavailable" },
+      "Lyric lines aren’t shown here: Hit Atlas publishes where each segment sits and how Astra labeled it, not the lyric text. To check a label, find this part of the song in its lyrics: ",
+      el("a", { href: `https://genius.com/search?q=${q}`, target: "_blank", rel: "noopener", text: "search Genius ↗" }), ".");
+  }
+
+  // Astra's note, where it left one (a few hundred segments): beside the label, so the reader can
+  // weigh the label, the note and the lines together.
+  const astraNote = sg => (sg.rationale ? el("p", { class: "ins-why" }, el("b", { text: "Astra’s note: " }), sg.rationale) : null);
+
+  // Everything else Astra recorded, and where the names and lines come from, under one disclosure.
+  function annotationDetails(segs) {
+    const withNote = ins.mode !== "segment"; // a single segment shows its note above
+    const rowsFor = sg => {
+      const dl = el("dl", { class: "ann-list" });
+      const add = (dt, ...dd) => dl.append(el("dt", { text: dt }), el("dd", {}, ...dd));
+      add("Also labeled", ...(sg.secondary.length
+        ? sg.secondary.map(o => el("span", { class: "emo-chip", style: `--tone:${FEELING[o.cat].color}` }, el("i"), cap(o.astra)))
+        : ["No secondary labels"]));
+      add("Sarcasm", sg.sarcasm ? "Flagged; this part of the groove is dotted" : "Not flagged");
+      if (withNote && sg.rationale) add("Astra’s note", sg.rationale);
+      const l = ins.labels[sg.i];
+      add("Section name", !l ? "None in the transcript, so the segment is numbered" : l.source === "inferred" ? "Inferred from repeated lines (shown in italics)" : "Marked in the transcript");
+      return dl;
+    };
+    const blocks = segs.length === 1 ? [rowsFor(segs[0])]
+      : segs.map(sg => el("div", { class: "ann-block" }, el("p", { class: "ann-seg", text: segNameText(sg.i) }), rowsFor(sg)));
+    const source = ins.align.ok
+      ? [`A local ${ins.fixture.source.name} transcript, checked against the annotation and never published. `,
+        ins.fixture.source.url ? el("a", { href: ins.fixture.source.url, target: "_blank", rel: "noopener", text: "Source ↗" }) : null]
+      : ins.align.kind === "mismatch" ? [`Hidden. ${ins.align.reason}.`] : ["Not published. Positions are shares of the lyric’s characters."];
+    const summary = el("summary", { text: "Annotation details" });
+    const details = el("details", { class: "ann-details" }, summary, ...blocks,
+      el("dl", { class: "ann-list ann-source" }, el("dt", { text: "Lyric lines" }), el("dd", {}, ...source)));
+    // Closed until the reader opens it; after that, their choice holds for this song.
+    details.open = ins.annOpen ?? false;
+    summary.addEventListener("click", () => { ins.annOpen = !details.open; });
+    return details;
   }
 
   function renderInspector(start, end, matching) {
     const box = $("sd-inspector");
-    const head = ins.mode === "segment"
-      ? el("header", { class: "ins-head" },
-        el("div", { class: "ins-title" }, labelBadge(matching[0].i), el("span", { class: "ins-count", text: `Segment ${matching[0].i + 1} of ${ins.song.segments.length}` })),
-        el("p", { class: "ins-range", text: `${span(start, end)} of the lyric` }),
-        el("div", { class: "ins-chips" }, ...emotionChips(matching[0])))
-      : el("header", { class: "ins-head" },
+    const parts = [];
+    if (ins.mode === "segment") {
+      const sg = matching[0];
+      parts.push(el("header", { class: "ins-head" }, segName(sg.i),
+        el("p", { class: "ins-pos", text: `${span(start, end)} of the lyric` }),
+        el("div", { class: "ins-chips" }, el("span", { class: "ins-label-k", text: "Astra’s label" }), mainChip(sg))));
+      parts.push(lyricBlock(sg), astraNote(sg), fallbackNote());
+    } else {
+      parts.push(el("header", { class: "ins-head" },
         el("div", { class: "ins-title" }, el("span", { class: "sec-name", text: `Turn ${ins.index + 1} of ${groove.turns}` }),
           el("span", { class: "ins-count", text: `crosses ${matching.length} segment${matching.length > 1 ? "s" : ""}` })),
-        el("p", { class: "ins-range", text: `${span(start, end)} of the lyric · outer turns hold more of the lyric than inner ones` }));
-    const body = el("div", { class: "ins-body" });
-    if (ins.mode === "segment") {
-      const s = matching[0];
-      body.append(...[lyricBlock(s), s.rationale ? el("p", { class: "ins-why" }, el("b", { text: "Astra’s note: " }), s.rationale) : null].filter(Boolean));
-    } else {
-      for (const s of matching) {
-        body.append(el("article", { class: "ins-frag", style: `--tone:${FEELING[s.cat].color}` },
-          el("div", { class: "ins-title" }, labelBadge(s.i), el("span", { class: "ins-count", text: span(s.start, s.end) })),
-          el("div", { class: "ins-chips" }, ...emotionChips(s)),
-          ...[lyricBlock(s), s.rationale ? el("p", { class: "ins-why" }, el("b", { text: "Astra’s note: " }), s.rationale) : null].filter(Boolean)));
+        el("p", { class: "ins-pos", text: `${span(start, end)} of the lyric · one rotation of the record; outer turns hold more of the lyric than inner ones` })));
+      for (const sg of matching) {
+        parts.push(el("article", { class: "ins-frag", style: `--tone:${FEELING[sg.cat].color}` },
+          segName(sg.i),
+          el("p", { class: "ins-pos", text: `${span(sg.start, sg.end)} of the lyric` }),
+          el("div", { class: "ins-chips" }, mainChip(sg)),
+          lyricBlock(sg)));
       }
+      parts.push(fallbackNote());
     }
-    const note = unavailableNote();
-    const sourceLine = ins.align.ok
-      ? el("p", { class: "fine ins-source" }, `Lines and line breaks from a local ${ins.fixture.source.name} transcript checked against the annotation; not published. `,
-        el("a", { href: ins.fixture.source.url, target: "_blank", rel: "noopener", text: "Source" }))
-      : null;
-    box.replaceChildren(...[head, note, body, sourceLine].filter(Boolean));
+    parts.push(annotationDetails(matching));
+    box.replaceChildren(...parts.filter(Boolean));
   }
 
   function buildStrip(song) {
@@ -325,7 +377,7 @@ export function createSongDialog(data, store) {
   }
   for (const b of document.querySelectorAll("#sd-modes button")) b.addEventListener("click", () => switchMode(b.dataset.mode));
   rec.addEventListener("keydown", evt => {
-    if (!ins.song || !ins.song.segments) return;
+    if (!ins.song?.segments || $("sd-modes").hidden) return;
     const moves = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
     if (evt.key in moves) { evt.preventDefault(); select(ins.mode, ins.index + moves[evt.key]); }
     if (evt.key === "t" || evt.key === "T") switchMode(ins.mode === "turn" ? "segment" : "turn");
@@ -341,12 +393,16 @@ export function createSongDialog(data, store) {
   }
 
   async function mountInspector(entry) {
+    const request = ++inspectorRequest;
     const song = entry.song;
-    ins.song = song; ins.entry = entry; ins.mode = "segment"; ins.index = 0;
-    const box = $("sd-inspector");
-    $("sd-modes").hidden = !song.segments;
+    ins.song = song; ins.entry = entry; ins.mode = "segment"; ins.index = 0; ins.annOpen = null;
+    const box = $("sd-inspector"), lead = $("sd-ins-lead");
+    $("sd-ins-h").textContent = "Lyric segment";
+    $("sd-modes").hidden = true;
     $("sd-turns").hidden = true;
     $("sd-range").hidden = true;
+    pager.box.hidden = true;
+    lead.hidden = true;
     if (!song.segments) {
       ins.labels = [];
       buildStrip(song);
@@ -354,11 +410,23 @@ export function createSongDialog(data, store) {
       box.replaceChildren(el("div", { class: "ins-unavailable" }, el("b", { text: "Nothing to inspect on this record." }), ` ${statusText(song.status)}.`));
       return;
     }
-    const fixtures = await loadFixtures();
-    if (list[idx] !== entry) return; // reader moved on while fixtures loaded
-    ins.fixture = fixtures[song.id] || null;
+    $("sd-strip").replaceChildren();
+    $("sd-sections").replaceChildren();
+    $("sd-key-names").hidden = true;
+    box.replaceChildren(el("p", { class: "fine", text: "Loading lyric segments…" }));
+    const fixture = await loadLyricFixture(song.annotationSourceId || song.id);
+    if (request !== inspectorRequest || !dlg.open) return;
+    $("sd-modes").hidden = false;
+    pager.box.hidden = false;
+    ins.fixture = fixture;
     ins.align = alignment(song, ins.fixture);
     ins.labels = sectionLabels(song, ins.fixture, ins.align.ok);
+    // How the labels were made, and what the reader can do with them, before the first segment.
+    const n = song.segments.length;
+    lead.textContent = `Astra read the whole lyric, then labeled ${n === 1 ? "its one segment" : `each of its ${n} segments`}. ` + (ins.align.ok
+      ? "Select a part of the record or the strip to read its lines and judge the label for yourself."
+      : "Select a part of the record or the strip to see how Astra labeled it.");
+    lead.hidden = false;
     buildStrip(song);
     setKey();
     hitLayer.replaceChildren();
@@ -406,7 +474,7 @@ export function createSongDialog(data, store) {
 
     renderListen(entry);
     renderAudio(entry);
-    // Both chart credits identify the same HUNTR/X recording; retain each year's own status.
+    // Both chart credits identify the same HUNTR/X recording.
     const goldenIds = ["S_56c613d46f1c8488", "S_466ca4212f2682e0"];
     const related = goldenIds.includes(song.id)
       ? data.songs.find(other => other.id !== song.id && goldenIds.includes(other.id))
@@ -583,6 +651,12 @@ export function createSongDialog(data, store) {
     if (list[idx] && $("sd-listen").querySelector("iframe")) renderListen(list[idx]);
   });
   dlg.addEventListener("click", evt => {
+    const a = evt.target.closest('a[href^="#"]');
+    if (a && !evt.defaultPrevented && evt.button === 0 && !evt.metaKey && !evt.ctrlKey && !evt.shiftKey && !evt.altKey) {
+      const target = a.hash.length > 1 && document.getElementById(decodeURIComponent(a.hash.slice(1)));
+      // Close first; the link then navigates as usual, and main.js re-lands it once the scroll settles.
+      if (target) { dlg.close(); return; }
+    }
     const r = dlg.getBoundingClientRect();
     const outside = evt.clientX < r.left || evt.clientX > r.right || evt.clientY < r.top || evt.clientY > r.bottom;
     if (evt.target === dlg && outside) dlg.close();

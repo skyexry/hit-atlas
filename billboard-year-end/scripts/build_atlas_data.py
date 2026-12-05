@@ -16,6 +16,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
+from annotation_reuse import recording_reuse
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUT = ROOT.parent / "atlas" / "data" / "atlas.json"
@@ -113,7 +115,8 @@ def main():
     annual = {int(row["year"]): row for row in read("emotion/annual_emotion_summary")}
     coverage = {int(row["year"]): row for row in read("analysis_coverage")}
     base_coverage = {int(row["year"]): row for row in read("coverage")}
-    audio = {row["entry_id"]: row for row in read("audio_features") if row["status"] == "matched"}
+    audio_rows = read("audio_features")
+    audio = {row["entry_id"]: row for row in audio_rows if row["status"] == "matched"}
     love_word = {int(row["year"]): row for row in read("lyric_year_words") if row["term"] == "love"}
     vocabulary = {row["song_id"]: row for row in read("lyric_vocabulary")}
     year_words = defaultdict(list)
@@ -129,6 +132,7 @@ def main():
     segments = defaultdict(list)
     for row in read("emotion/segment_emotions"):
         segments[row["song_id"]].append(row)
+    reuse = recording_reuse(read("emotion/recording_reuse"), segments, audio_rows)
 
     # Genre vocabulary ordered by total weight across all entries (ties by name).
     weight = Counter()
@@ -159,6 +163,12 @@ def main():
         meta = songs_table[sid]
         record = {"id": sid, "t": meta["title"], "a": meta["artist_credit"],
                   "c": [artist_index[aid] for aid in credits[sid] if aid in artist_index]}
+        if sid in reuse:
+            record["annotationSourceId"] = reuse[sid]
+            if summary[sid] != {**summary[reuse[sid]], "song_id": sid}:
+                raise ValueError(f"Reused emotion summary differs for {sid}")
+            songs_out.append(record)
+            continue
         rows = sorted(segments.get(sid, []), key=lambda r: (int(r["section"]), int(r["chunk"])))
         if not rows:
             record["st"] = status[sid]["lyrics_status"]
