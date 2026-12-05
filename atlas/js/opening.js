@@ -1,7 +1,7 @@
 // The opening: one record, 68 grooves, and a short skippable story in steps.
 import { FEELINGS, FEELING, pct, yearLabel, el, reducedMotion } from "./core.js";
 import { createHeroRecord, drawSongRecord } from "./record.js";
-import { listenLink, fetchArtwork, spotifyTrackUrl, spotifySearchUrl } from "./listen.js";
+import { fetchArtwork, spotifyTrackUrl, spotifySearchUrl } from "./listen.js";
 
 const mean = a => a.reduce((t, v) => t + v, 0) / a.length;
 
@@ -58,17 +58,17 @@ export function initOpening(data, { onPickYear, dialog }) {
   const readout = document.getElementById("hero-readout");
   const L = FEELING;
 
-  // Copy, from the data.
-  setText("hero-dek", [
-    `For ${f.run1.years.length} straight years, love filled more of the biggest hits’ lyrics than any other feeling. Then joy took over for ${f.run2.years.length}. Since ${f.era3[0].year}, no feeling has held a clear lead.`,
+  // Copy, from the data. The dataset's counts live in Data & method, not in the hero.
+  const annotatedSongs = data.songs.filter(s => s.shares && !s.annotationSourceId).length;
+  setText("notes-counts", [
+    "Hit Atlas covers ", b(`${f.entries.toLocaleString("en-US")} chart entries`), ` on ${years.length} charts: the U.S. Billboard Year-End Hot 100 for ${years[0].year}–${years.filter(y => !y.est).at(-1).year}, plus a ${f.est.year} estimate. `,
+    "Astra annotated ", b(`${data.segmentCount.toLocaleString("en-US")} lyric segments`), ` from ${annotatedSongs.toLocaleString("en-US")} distinct songs, covering `,
+    b(f.annotatedEntries.toLocaleString("en-US")), ` of the ${f.entries.toLocaleString("en-US")} entries.`,
   ]);
-  setText("hero-meta", [
-    b(f.annotatedEntries.toLocaleString("en-US")), ` of ${f.entries.toLocaleString("en-US")} chart entries with annotated lyrics · `,
-    b(data.segmentCount.toLocaleString("en-US")), " lyric segments · ",
-    b(`${years[0].year}–${years.filter(y => !y.est).at(-1).year}`), ` and a ${f.est.year} estimate`,
-  ]);
+  // Short legend labels; “Other feelings” and “Insufficient evidence” are explained in the record’s About note.
+  const SHORT = { outside: "Other feelings", insufficient: "Insufficient evidence" };
   const key = document.getElementById("hero-key");
-  key.replaceChildren(...FEELINGS.map(x => el("li", {}, el("i", { style: `background:${x.color}` }), x.long || x.label)));
+  key.replaceChildren(...FEELINGS.map(x => el("li", {}, el("i", { style: `--tone:${x.color}` }), SHORT[x.key] || x.label)));
 
   setText("era1-range", `${f.run1.from}–${f.run1.to}`);
   setText("era1-text", [
@@ -86,8 +86,7 @@ export function initOpening(data, { onPickYear, dialog }) {
   setText("era3-text", [
     "Since ", b(String(f.era3[0].year)), ", the top feeling has never led by more than ", b(`${fmt1(f.era3MaxMargin)} points`),
     `, and the lead changed hands ${f.era3Switches} times. Sadness and anger together rose to `, b(pct(f.sadAnger3)),
-    ` of lyric text, up from ${pct(f.sadAnger2)} in the joy era. The word “love” itself thinned out: `,
-    b(`${fmt1(f.loveWordEarly)} uses per 1,000 words`), ` on average in 1959–1999, `, b(fmt1(f.loveWordLate)), " in 2020–2025.",
+    ` of lyric text, up from ${pct(f.sadAnger2)} in the joy era.`,
   ]);
   // Country's place in the estimate and how sad its songs are compared with the rest.
   const estEntries = (data.entries.get(f.est.year) || []).filter(e => e.song.shares);
@@ -106,7 +105,7 @@ export function initOpening(data, { onPickYear, dialog }) {
     ] : []),
   ]);
 
-  // Featured songs: each card opens the shared song view; the hero lists them all as shortcuts.
+  // Featured songs: each card's one action opens the shared song view, where Spotify lives.
   const featured = [...document.querySelectorAll(".feature[data-feature]")].map(card => {
     const [y, r] = card.dataset.feature.split("-").map(Number);
     const entry = (data.entries.get(y) || []).find(e => e.rank === r);
@@ -116,22 +115,20 @@ export function initOpening(data, { onPickYear, dialog }) {
   const featuredEntries = featured.map(d => d.entry);
   const openFeatured = entry => dialog && dialog.open(entry, featuredEntries, { source: "opening" });
   for (const d of featured) renderFeature(d.card, d.entry, data.yearMap.get(d.entry.year), openFeatured);
-  const index = document.getElementById("feature-index");
-  if (index) {
-    index.replaceChildren(...featured.map(d => el("li", {},
-      el("a", { href: `#${d.id}` }, el("b", { text: yearLabel(d.entry.year, data.yearMap.get(d.entry.year).est) }), ` ${d.entry.title}`,
-        el("span", { class: "sr-only", text: ` by ${d.entry.artist}, jump to its part of the story` })))));
-  }
   const sound = createHeroSound(data, hero);
 
-  // Readout + hover
-  let stepYear = 0;
+  // Readout. The story sets the year; the pointer or the arrow keys can preview another one,
+  // labeled "Preview" until it ends and the story year comes back.
+  let stepYear = 0, preview = null;
   function readYear(i) {
     const y = years[i];
     const items = FEELINGS.slice(0, 5).map((x, k) => el("span", { class: "ro-item" },
       el("i", { style: `background:${x.color}` }), `${x.label} `, b(pct(y.shares[k]))));
-    readout.replaceChildren(el("span", { class: "ro-year", text: yearLabel(y.year, y.est) }), ...items,
-      el("br"), el("span", { text: `${y.annotated} of ${y.songs} songs annotated` }));
+    readout.replaceChildren(...[
+      i !== stepYear ? el("span", { class: "ro-tag", text: "Preview" }) : null,
+      el("span", { class: "ro-year", text: y.est ? `${y.year} estimate` : String(y.year) }), ...items,
+      el("br"), el("span", { class: "ro-sub", text: `Share of the year’s lyric text · ${y.annotated} of ${y.songs} songs annotated${y.est ? " · partial year, from weekly charts through Nov. 28" : ""}` }),
+    ].filter(Boolean));
   }
   function pointerYear(evt) {
     const pt = svg.createSVGPoint();
@@ -139,25 +136,38 @@ export function initOpening(data, { onPickYear, dialog }) {
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
     return hero.yearAt(p.x, p.y);
   }
+  const clampYear = i => Math.max(0, Math.min(years.length - 1, i));
+  function showPreview(i) {
+    preview = i;
+    hero.hoverRing(i);
+    hero.moveNeedle(i, false);
+    readYear(i);
+  }
+  function endPreview() {
+    if (preview == null) return;
+    preview = null;
+    hero.hoverRing(document.activeElement === svg ? stepYear : -1);
+    hero.moveNeedle(stepYear, !reducedMotion());
+    readYear(stepYear);
+  }
   svg.setAttribute("tabindex", "0");
   svg.addEventListener("pointermove", evt => {
     const i = pointerYear(evt);
-    if (i < 0) return;
-    hero.hoverRing(i); hero.moveNeedle(i, false); readYear(i);
+    if (i < 0) endPreview();
+    else if (i !== preview) showPreview(i);
   });
-  svg.addEventListener("pointerleave", () => { hero.hoverRing(-1); hero.moveNeedle(stepYear); readYear(stepYear); });
+  svg.addEventListener("pointerleave", endPreview);
   svg.addEventListener("click", evt => { const i = pointerYear(evt); if (i >= 0) onPickYear(years[i].year); });
-  let kbYear = 0;
   svg.addEventListener("keydown", evt => {
     const map = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
     if (evt.key in map) {
       evt.preventDefault();
-      kbYear = Math.max(0, Math.min(years.length - 1, kbYear + map[evt.key]));
-      hero.hoverRing(kbYear); hero.moveNeedle(kbYear, false); readYear(kbYear);
-    } else if (evt.key === "Enter") onPickYear(years[kbYear].year);
+      showPreview(clampYear((preview ?? stepYear) + map[evt.key]));
+    } else if (evt.key === "Enter") onPickYear(years[preview ?? stepYear].year);
+    else if (evt.key === "Escape" && preview != null) { evt.preventDefault(); endPreview(); }
   });
-  svg.addEventListener("focus", () => { kbYear = stepYear; hero.hoverRing(kbYear); readYear(kbYear); });
-  svg.addEventListener("blur", () => hero.hoverRing(-1));
+  svg.addEventListener("focus", () => { if (preview == null) hero.hoverRing(stepYear); });
+  svg.addEventListener("blur", () => { endPreview(); hero.hoverRing(-1); });
 
   // Steps
   const at = yr => years.findIndex(y => y.year === yr);
@@ -171,23 +181,53 @@ export function initOpening(data, { onPickYear, dialog }) {
     { year: f.est.year },
   ];
   const steps = [...document.querySelectorAll(".step")];
+  document.querySelector(".opening-steps").classList.add("is-live");
+  const heads = steps.map(s => s.querySelector("h1, h2"));
+  const stage = document.querySelector(".opening-stage");
+  const narrow = window.matchMedia("(max-width: 900px)");
+  let active = -1, cueTimer = null;
+  // One switch moves everything together: the text that fades, its featured song, the groove
+  // emphasis, the tonearm and year readout, and (a beat later) the audio cue.
   function activate(n) {
+    if (n === active) return;
+    active = n;
     steps.forEach((s, i) => s.classList.toggle("is-active", i === n));
     const s = STEPS[n] || STEPS[0];
     hero.emphasize(s);
     stepYear = Math.max(0, at(s.year));
-    hero.moveNeedle(stepYear, !reducedMotion(), true);
-    readYear(stepYear);
+    if (preview == null) {
+      hero.moveNeedle(stepYear, !reducedMotion(), true);
+      if (document.activeElement === svg) hero.hoverRing(stepYear);
+      readYear(stepYear);
+    } else readYear(preview); // a preview stays on screen, labeled against the new story year
+    // The cue waits a moment, so a fast scroll past several songs doesn't start each one.
     const feat = featured.find(d => d.step === n);
-    sound.cue(feat ? feat.entry : null);
+    clearTimeout(cueTimer);
+    cueTimer = setTimeout(() => sound.cue(feat ? feat.entry : null), 250);
   }
-  const observer = new IntersectionObserver(items => {
-    const visible = items.filter(x => x.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (visible) activate(+visible.target.dataset.step);
-  }, { rootMargin: "-45% 0px -45% 0px", threshold: [0, 0.01] });
-  steps.forEach(s => observer.observe(s));
-  activate(0);
-  window.hitAtlasOpening = { hero, sound, featured: featuredEntries };
+  // A step becomes current when its heading reaches the reading area: a little below the middle of
+  // the left column on wide screens, or just under the record on narrow ones. It is measured on
+  // every scroll frame, so slow scrolls, fast flicks, scrolling back, and jumps all agree.
+  function readingLine() {
+    const vh = window.innerHeight;
+    if (!narrow.matches) return vh * 0.56;
+    const bottom = stage.getBoundingClientRect().bottom;
+    return bottom + Math.max(0, vh - bottom) * 0.15;
+  }
+  function currentStep() {
+    const line = readingLine();
+    let n = 0;
+    heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top <= line) n = i; });
+    return n;
+  }
+  let raf = null;
+  const sync = () => { raf = null; activate(currentStep()); };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(sync); };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  document.fonts?.ready.then(schedule);
+  activate(currentStep());
+  window.hitAtlasOpening = { hero, sound, featured: featuredEntries, step: () => active, preview: () => preview };
 
   // Light moves across the vinyl as the reader scrolls (no autoplay motion).
   const sheen = document.querySelector(".hero-sheen");
@@ -342,7 +382,7 @@ function renderFeature(card, entry, year, onOpen) {
     el("p", { class: "f-title", text: entry.title }),
     el("p", { class: "f-artist", text: entry.artist }),
     el("p", { class: "f-share" }, ...shares.flatMap((d, i) => [i ? " · " : "", el("b", { text: pct(d.v, 0) }), ` ${d.x.label.toLowerCase()}`])),
-    el("div", { class: "f-actions" }, openButton(entry, onOpen), listenLink(entry))));
+    el("div", { class: "f-actions" }, openButton(entry, onOpen))));
   if (entry.spotify) {
     fetchArtwork(entry.spotify).then(a => {
       if (!a) return;

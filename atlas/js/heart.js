@@ -10,6 +10,10 @@ const FIVE = ["love", "joy", "sadness", "anger", "outside"];
 const dur = () => (reducedMotion() ? 0 : 550);
 
 export function initHeart(data, store, facts, dialog) {
+  // The chapter's one finding, from the data.
+  document.getElementById("heart-dek").textContent =
+    `Love filled the most lyric text on every Year-End chart from ${facts.run1.from} through ${facts.run1.to}, and joy on every chart from ${facts.run2.from} through ${facts.run2.to}. ` +
+    `Since ${facts.era3[0].year}, no feeling has led by more than ${facts.era3MaxMargin.toFixed(1)} points.`;
   const views = [
     controls(data, store),
     lineChart(data, store, facts),
@@ -73,7 +77,8 @@ function controls(data, store) {
     const k = btn.dataset.k || null;
     store.set({ emotion: store.get().emotion === k ? null : k });
   });
-  const toggle = document.querySelector(".seg-toggle");
+  // The crate's sort control sits in the crate header, beside the records it orders.
+  const toggle = document.getElementById("crate-order");
   toggle.addEventListener("click", evt => {
     const btn = evt.target.closest("button[data-order]");
     if (btn) store.set({ order: btn.dataset.order });
@@ -549,8 +554,8 @@ function genreViews(data, store) {
   const wrap = { stack: document.getElementById("genre-stack-wrap"), multiples: document.getElementById("multiples") };
   const sub = document.getElementById("genre-view-sub");
   const SUBS = {
-    stack: "Each chart entry splits one unit across its genre tags; the seven colored genres and Other stack to 100% every year. The genre pie beside the crate below is one slice of this chart. Hover to read a year, select one to open its crate, and pick a genre in the key to follow it.",
-    multiples: "Same scale in every panel. Hover any panel to read one year across all genres; select to jump to that year. Genres outside the seven colored ones form “Other” in the pie and the stack.",
+    stack: "What was charting alongside these lyrics. Hover to read a year, and select one to open its crate above. Pick a genre in the key to follow it.",
+    multiples: "One scale for every panel. Hover to read a year across all genres, and select one to open its crate above.",
   };
   let view = "stack";
   const buttons = [...document.querySelectorAll("#genre-view button")];
@@ -563,6 +568,9 @@ function genreViews(data, store) {
     if (v === "stack") views.stack.resize(store.get());
   }
   for (const b of buttons) b.addEventListener("click", () => show(b.dataset.view));
+  // The cross-year chart lives in a closed disclosure at the end of Track 01; it lays out when opened.
+  const box = document.getElementById("genre-history");
+  box.addEventListener("toggle", () => { if (box.open) show(view); });
   show(view);
   return {
     update: (s, c) => { views.stack.update(s, c); views.multiples.update(s, c); },

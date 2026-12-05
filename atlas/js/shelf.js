@@ -1,116 +1,82 @@
-// Track 05 · The shelf. Every chart entry as a 45 in its sleeve, newest first, searchable by title or artist.
-// Matched recordings get their picture sleeve (Spotify cover art); every other single gets a die-cut company
-// sleeve printed with its title, artist, rank, and year. The list is virtualized: only visible rows exist.
+// Track 05 · The shelf. Every chart entry as a 45 in its sleeve: one year at a time, No. 1 first, or
+// every year's matches for a title or artist search, newest first. Matched recordings get their
+// picture sleeve (Spotify cover art); every other single gets a die-cut company sleeve printed with
+// its title, artist, rank, and year. The shelf previews two rows and grows in the page itself, never
+// in an inner scroll area (more.js).
 import { el, yearLabel } from "./core.js";
 import { drawSongRecord } from "./record.js";
 import { fetchArtwork } from "./listen.js";
+import { createMore, gridRows } from "./more.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const MIN_CELL = 150; // narrowest shelf slot, px
-const GAP_X = 14, GAP_Y = 18, HEAD = 48, OVERSCAN = 600;
-const SLEEVE = 0.8; // sleeve width as a share of the slot; the record peeks out of the rest
+const PREVIEW_ROWS = 2;
+const BATCH = 100; // records each "Show more" adds to search results; a year (about 100) opens whole
 
 const norm = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, " ").trim();
 
 export function initShelf(data, dialog) {
   const section = document.getElementById("shelf");
-  const win = document.getElementById("shelf-window");
-  const inner = document.getElementById("shelf-inner");
+  const grid = document.getElementById("shelf-grid");
+  const headLabel = document.getElementById("shelf-head-label");
+  const headN = document.getElementById("shelf-head-n");
   const input = document.getElementById("shelf-q");
-  const jump = document.getElementById("shelf-jump");
+  const yearSel = document.getElementById("shelf-year");
+  const prevBtn = document.getElementById("shelf-prev");
+  const nextBtn = document.getElementById("shelf-next");
   const count = document.getElementById("shelf-count");
-  const all = [...data.years].reverse().flatMap(y => data.entries.get(y.year));
+  const years = data.years.map(y => y.year);
+  const newest = [...years].reverse();
+  const all = newest.flatMap(y => data.entries.get(y));
   const keyOf = new Map(all.map(e => [e, norm(`${e.title} ${e.artist}`)]));
-  let list = all, query = "", rows = [], cols = 2, cell = MIN_CELL, total = 0, version = 0;
-  let focusK = 0, started = false, raf = 0;
-  const live = new Map(); // row index → element
+  const label = yr => yearLabel(yr, data.yearMap.get(yr).est);
+  const entryOf = new WeakMap(); // shelf button → its entry, for late cover art
+  let year = newest[0], query = "", typed = "", list = [], focusK = 0, started = false;
 
   const pictures = all.filter(e => e.spotify).length;
   document.getElementById("shelf-note").textContent = `Picture sleeves use Spotify cover art for the ${pictures} entries whose recordings Hit Atlas matched. The record peeking out of each sleeve is the song’s lyric record from Track 01, with plain grooves where the lyric isn’t annotated.`;
-  jump.replaceChildren(el("option", { value: "", text: "Jump to a year" }),
-    ...[...data.years].reverse().map(y => el("option", { value: y.year, text: yearLabel(y.year, y.est) })));
+  yearSel.replaceChildren(...newest.map(y => el("option", { value: y, text: label(y) })));
 
-  // ── Layout: year headers and rows of slots ──
-  function layout(anchorK = null) {
-    const W = win.clientWidth - 2;
-    if (W < 200) return false;
-    cols = Math.max(2, Math.floor((W + GAP_X) / (MIN_CELL + GAP_X)));
-    cell = (W - GAP_X * (cols - 1)) / cols;
-    const rowH = cell * SLEEVE + GAP_Y;
-    rows = [];
-    let y = 0, i = 0;
-    while (i < list.length) {
-      const year = list[i].year;
-      let j = i;
-      // Browsing groups the shelf by year; search results run as one grid (each sleeve prints its year).
-      if (query) j = list.length;
-      else {
-        while (j < list.length && list[j].year === year) j++;
-        rows.push({ type: "head", year, n: j - i, top: y, h: HEAD });
-        y += HEAD;
-      }
-      for (let k = i; k < j; k += cols) {
-        rows.push({ type: "slots", from: k, to: Math.min(j, k + cols), top: y, h: rowH });
-        y += rowH;
-      }
-      i = j;
-    }
-    total = Math.max(y, 1);
-    inner.style.height = `${total}px`;
-    version += 1;
-    for (const node of live.values()) node.remove();
-    live.clear();
-    if (anchorK != null) {
-      const r = rowOf(anchorK);
-      if (r >= 0) win.scrollTop = rows[r].top - HEAD;
-    }
-    render();
-    return true;
+  const more = createMore({
+    primary: document.getElementById("shelf-more"),
+    secondary: document.getElementById("shelf-fewer"),
+    labels: {
+      more: ({ total, rest }) => (!query ? `Show all ${total} records from ${label(year)}`
+        : rest > BATCH ? `Show ${BATCH} more of ${total.toLocaleString("en-US")} matches` : `Show all ${total.toLocaleString("en-US")} matches`),
+      fewer: () => (query ? "Show fewer matches" : "Show fewer records"),
+    },
+    onChange: sync,
+  });
+
+  // ── The records on show: the first n of the list ──
+  function sync(n) {
+    while (grid.children.length > n) grid.lastElementChild.remove();
+    for (let k = grid.children.length; k < n; k++) grid.append(buildSlot(list[k], k));
+    if (focusK >= n) focusK = 0;
+    setTabStop();
+    const allShown = n >= list.length;
+    count.textContent = query
+      ? (list.length
+        ? `${list.length.toLocaleString("en-US")} record${list.length === 1 ? "" : "s"} match “${typed}”, newest first. ${allShown ? "All are shown." : `Showing ${n}.`}`
+        : `No records match “${typed}”. Try part of a title or an artist’s name.`)
+      : `${allShown ? `All ${list.length}` : `Showing ${n} of ${list.length}`} records from ${label(year)}, No. 1 first. Pick another year, or search all ${all.length.toLocaleString("en-US")} records.`;
   }
 
-  const rowOf = k => rows.findIndex(r => r.type === "slots" && k >= r.from && k < r.to);
-  function firstVisible() {
-    const top = win.scrollTop;
-    let lo = 0, hi = rows.length - 1;
-    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (rows[mid].top <= top) lo = mid; else hi = mid - 1; }
-    return lo;
+  function load() {
+    list = query ? all.filter(e => { const s = keyOf.get(e); return query.split(" ").every(t => s.includes(t)); }) : data.entries.get(year);
+    yearSel.value = String(year);
+    prevBtn.disabled = !query && year === years[0];
+    nextBtn.disabled = !query && year === years.at(-1);
+    headLabel.textContent = query ? `“${typed}”` : label(year);
+    headN.textContent = query ? `${list.length.toLocaleString("en-US")} match${list.length === 1 ? "" : "es"} · every year` : `${list.length} records`;
+    focusK = 0;
+    grid.replaceChildren();
+    more.reset(list.length, gridRows(grid, PREVIEW_ROWS), query ? BATCH : Infinity);
   }
 
-  function render() {
-    if (!rows.length) {
-      for (const node of live.values()) node.remove();
-      live.clear();
-      return;
-    }
-    const top = win.scrollTop - OVERSCAN, bottom = win.scrollTop + win.clientHeight + OVERSCAN;
-    const first = firstVisible();
-    let a = first;
-    while (a > 0 && rows[a].top > top) a--;
-    let b = first;
-    while (b < rows.length - 1 && rows[b + 1].top < bottom) b++;
-    for (const [r, node] of live) if (r < a || r > b) { node.remove(); live.delete(r); }
-    for (let r = a; r <= b; r++) if (!live.has(r)) { const node = buildRow(rows[r]); inner.append(node); live.set(r, node); }
-  }
-
-  function buildRow(row) {
-    if (row.type === "head") {
-      const y = data.yearMap.get(row.year);
-      return el("div", { class: "shelf-head", style: `transform:translateY(${row.top}px);height:${row.h}px` },
-        el("span", { class: "shelf-year", text: yearLabel(row.year, y.est) }),
-        el("span", { class: "shelf-n", text: query ? `${row.n} match${row.n === 1 ? "" : "es"}` : `${row.n} records` }));
-    }
-    const node = el("div", { class: "shelf-row", style: `transform:translateY(${row.top}px);height:${row.h}px` });
-    for (let k = row.from; k < row.to; k++) node.append(buildSlot(list[k], k, k - row.from));
-    return node;
-  }
-
-  function buildSlot(entry, k, col) {
-    const y = data.yearMap.get(entry.year);
-    const S = cell * SLEEVE;
-    const label = `${entry.title} by ${entry.artist}, No. ${entry.rank} in ${yearLabel(entry.year, y.est)}`;
+  function buildSlot(entry, k) {
     const btn = el("button", {
-      type: "button", class: "shelf-item", "data-k": k, tabindex: k === focusK ? 0 : -1, "aria-label": label,
-      style: `left:${col * (cell + GAP_X)}px;width:${cell}px;height:${S}px;--s:${S}px`,
+      type: "button", class: "shelf-item", "data-k": k, tabindex: -1,
+      "aria-label": `${entry.title} by ${entry.artist}, No. ${entry.rank} in ${label(entry.year)}`,
     });
     // The record inside: Hit Atlas's lyric record, peeking out of the sleeve.
     const disc = document.createElementNS(NS, "svg");
@@ -121,125 +87,122 @@ export function initShelf(data, dialog) {
     disc.append(g);
     drawSongRecord(g, entry.song, { size: "small" });
     const sleeve = el("span", { class: "shelf-sleeve" },
-      el("span", { class: "sl-top" }, el("b", { text: `No. ${entry.rank}` }), el("span", { text: yearLabel(entry.year, y.est) })),
+      el("span", { class: "sl-top" }, el("b", { text: `No. ${entry.rank}` }), el("span", { text: label(entry.year) })),
       el("span", { class: "sl-label" }, el("b", { text: entry.title }), el("span", { text: entry.artist })));
     btn.append(el("span", { class: "shelf-discwrap", "aria-hidden": "true" }, disc), sleeve);
-    if (entry.spotify) {
-      const v = version;
-      fetchArtwork(entry.spotify).then(art => {
-        if (!art || v !== version || !btn.isConnected) return;
-        const img = el("img", { src: art.src, alt: "", loading: "lazy", decoding: "async" });
-        img.addEventListener("load", () => sleeve.classList.add("is-picture"), { once: true });
-        sleeve.prepend(img);
-        // The picture also becomes the record's centre label, as on a picture-label 45.
-        const clip = document.createElementNS(NS, "clipPath");
-        clip.id = `shelf-clip-${entry.year}-${entry.rank}`;
-        const c = document.createElementNS(NS, "circle");
-        c.setAttribute("r", 18);
-        clip.append(c);
-        const im = document.createElementNS(NS, "image");
-        im.setAttribute("href", art.src);
-        for (const [a2, v2] of [["x", -18], ["y", -18], ["width", 36], ["height", 36], ["clip-path", `url(#${clip.id})`], ["preserveAspectRatio", "xMidYMid slice"]]) im.setAttribute(a2, v2);
-        disc.append(clip, im);
-      });
-    }
-    btn.addEventListener("click", () => { focusK = k; dialog.open(entry, list, { source: "shelf" }); });
-    btn.addEventListener("focus", () => { focusK = k; for (const b of inner.querySelectorAll(".shelf-item[tabindex='0']")) if (b !== btn) b.tabIndex = -1; btn.tabIndex = 0; });
+    if (entry.spotify) { entryOf.set(btn, entry); artWatch.observe(btn); }
+    btn.addEventListener("click", () => { focusK = k; setTabStop(); dialog.open(entry, list, { source: "shelf" }); });
+    btn.addEventListener("focus", () => { focusK = k; setTabStop(); });
     return btn;
   }
 
-  // ── Keyboard: arrows move through the shelf like a grid; the window scrolls to follow ──
-  function moveTo(k) {
-    if (!list.length) return;
-    k = Math.max(0, Math.min(list.length - 1, k));
-    const r = rowOf(k);
-    const row = rows[r];
-    const head = rows[r - 1] && rows[r - 1].type === "head" ? HEAD : 0;
-    if (row.top - head < win.scrollTop) win.scrollTop = row.top - head;
-    else if (row.top + row.h > win.scrollTop + win.clientHeight) win.scrollTop = row.top + row.h - win.clientHeight;
-    focusK = k;
-    render();
-    const btn = inner.querySelector(`.shelf-item[data-k="${k}"]`);
-    if (btn) { btn.tabIndex = 0; btn.focus({ preventScroll: true }); }
-  }
-  function verticalTarget(k, dir, steps = 1) {
-    let r = rowOf(k);
-    const col = k - rows[r].from;
-    let target = r;
-    for (let s = 0; s < steps; s++) {
-      let t = target + dir;
-      while (t >= 0 && t < rows.length && rows[t].type !== "slots") t += dir;
-      if (t < 0 || t >= rows.length) break;
-      target = t;
+  // Cover art loads only for sleeves near the screen.
+  const artWatch = new IntersectionObserver(items => {
+    for (const it of items) {
+      if (!it.isIntersecting) continue;
+      artWatch.unobserve(it.target);
+      addArt(it.target, entryOf.get(it.target));
     }
-    const row = rows[target];
-    return Math.min(row.to - 1, row.from + col);
+  }, { rootMargin: "400px 0px" });
+  function addArt(btn, entry) {
+    fetchArtwork(entry.spotify).then(art => {
+      if (!art || !btn.isConnected) return;
+      const sleeve = btn.querySelector(".shelf-sleeve"), disc = btn.querySelector(".shelf-disc");
+      const img = el("img", { src: art.src, alt: "", loading: "lazy", decoding: "async" });
+      img.addEventListener("load", () => sleeve.classList.add("is-picture"), { once: true });
+      sleeve.prepend(img);
+      // The picture also becomes the record's centre label, as on a picture-label 45.
+      const clip = document.createElementNS(NS, "clipPath");
+      clip.id = `shelf-clip-${entry.year}-${entry.rank}`;
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("r", 18);
+      clip.append(c);
+      const im = document.createElementNS(NS, "image");
+      im.setAttribute("href", art.src);
+      for (const [a2, v2] of [["x", -18], ["y", -18], ["width", 36], ["height", 36], ["clip-path", `url(#${clip.id})`], ["preserveAspectRatio", "xMidYMid slice"]]) im.setAttribute(a2, v2);
+      disc.append(clip, im);
+    });
   }
-  win.addEventListener("keydown", evt => {
+
+  // ── Keyboard: arrows move through the records on show like a grid; the page scrolls to follow ──
+  function setTabStop() {
+    for (const b of grid.children) b.tabIndex = +b.dataset.k === focusK ? 0 : -1;
+  }
+  function focusItem(k) {
+    const n = grid.children.length;
+    if (!n) return;
+    focusK = Math.max(0, Math.min(n - 1, k));
+    setTabStop();
+    grid.children[focusK].focus();
+  }
+  grid.addEventListener("keydown", evt => {
     const btn = evt.target.closest(".shelf-item");
     if (!btn) return;
-    const k = +btn.dataset.k;
+    const k = +btn.dataset.k, n = grid.children.length, cols = gridRows(grid, 1);
+    const lastRow = Math.floor((n - 1) / cols);
+    const down = rows => {
+      const t = k + cols * rows;
+      if (t < n) return t;
+      const sameCol = lastRow * cols + (k % cols); // this column in the last row, if the row reaches it
+      if (sameCol < n) return sameCol;
+      return Math.floor(k / cols) < lastRow ? n - 1 : k;
+    };
+    const up = rows => Math.max(k % cols, k - cols * rows);
     const moves = {
-      ArrowRight: () => k + 1, ArrowLeft: () => k - 1,
-      ArrowDown: () => verticalTarget(k, 1), ArrowUp: () => verticalTarget(k, -1),
-      PageDown: () => verticalTarget(k, 1, 4), PageUp: () => verticalTarget(k, -1, 4),
-      Home: () => 0, End: () => list.length - 1,
+      ArrowRight: () => k + 1, ArrowLeft: () => k - 1, ArrowDown: () => down(1), ArrowUp: () => up(1),
+      PageDown: () => down(4), PageUp: () => up(4), Home: () => 0, End: () => n - 1,
     };
     if (!(evt.key in moves)) return;
     evt.preventDefault();
-    moveTo(moves[evt.key]());
+    focusItem(moves[evt.key]());
   });
 
-  // ── Search and jump ──
-  function filter(q) {
+  // ── Search and years ──
+  function search(q) {
+    typed = q.trim();
     query = norm(q);
-    const terms = query.split(" ").filter(Boolean);
-    list = terms.length ? all.filter(e => { const s = keyOf.get(e); return terms.every(t => s.includes(t)); }) : all;
-    focusK = 0;
-    win.scrollTop = 0;
-    count.textContent = terms.length
-      ? (list.length ? `${list.length.toLocaleString("en-US")} record${list.length === 1 ? "" : "s"} match “${q.trim()}”` : `No records match “${q.trim()}”. Try part of a title or an artist’s name.`)
-      : `${all.length.toLocaleString("en-US")} records, newest first`;
-    win.classList.toggle("is-empty", !list.length);
-    layout();
+    load();
+  }
+  function showYear(yr) {
+    if (query) { input.value = ""; query = ""; typed = ""; }
+    year = yr;
+    load();
   }
   let timer = 0;
-  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => filter(input.value), 120); });
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => search(input.value), 120); });
   document.getElementById("shelf-search").addEventListener("submit", evt => {
     evt.preventDefault();
     clearTimeout(timer);
-    filter(input.value);
-    if (list.length) moveTo(0);
+    search(input.value);
+    if (list.length) focusItem(0);
   });
-  jump.addEventListener("change", () => {
-    const yr = +jump.value;
-    if (!yr) return;
-    if (query && !list.some(e => e.year === yr)) { input.value = ""; filter(""); }
-    const k = list.findIndex(e => e.year === yr);
-    const r = query ? rowOf(k) : rows.findIndex(row => row.type === "head" && row.year === yr);
-    if (r >= 0) { win.scrollTop = rows[r].top; render(); focusK = k; }
-    jump.value = "";
-  });
-  win.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }, { passive: true });
+  yearSel.addEventListener("change", () => showYear(+yearSel.value));
+  const step = d => { const i = years.indexOf(year) + d; if (i >= 0 && i < years.length) showYear(years[i]); };
+  prevBtn.addEventListener("click", () => step(-1));
+  nextBtn.addEventListener("click", () => step(1));
 
+  // A wider or narrower shelf changes how many records fill the two preview rows.
   let lastW = 0;
-  new ResizeObserver(() => {
-    const w = win.clientWidth;
+  new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
     if (!started || w === lastW) return;
     lastW = w;
-    const r = firstVisible();
-    const anchor = rows[r] ? (rows[r].type === "slots" ? rows[r].from : (rows[r + 1] || rows[r]).from ?? null) : null;
-    layout(anchor);
-  }).observe(win);
+    more.resize(gridRows(grid, PREVIEW_ROWS));
+  }).observe(grid);
 
   // Build when the chapter comes near; nothing renders before that.
   new IntersectionObserver((entries, obs) => {
     if (!entries.some(e => e.isIntersecting)) return;
     obs.disconnect();
     started = true;
-    lastW = win.clientWidth;
-    filter(input.value);
+    lastW = Math.round(grid.getBoundingClientRect().width);
+    search(input.value);
   }, { rootMargin: "600px 0px" }).observe(section);
 
-  return { filter: q => { input.value = q; filter(q); }, moveTo, state: () => ({ shown: list.length, cols, rows: rows.length, live: live.size }) };
+  return {
+    filter: q => { input.value = q; search(q); },
+    year: showYear,
+    focusItem,
+    state: () => ({ year, query: typed, total: list.length, shown: grid.children.length, cols: gridRows(grid, 1) }),
+  };
 }

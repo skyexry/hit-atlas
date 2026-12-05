@@ -63,6 +63,129 @@ function keepLinksOnTarget() {
   });
 }
 
+// A shared link to a chapter or chart (#origins, #sound-tiles…) lands there once the charts above it
+// have drawn and the fonts have loaded, and stays there while late layout settles, unless the reader
+// scrolls first.
+function landOnLoad(target, beforeLanding) {
+  const el = target.length > 1 && document.getElementById(decodeURIComponent(target.slice(1)));
+  if (!el) return;
+  const takeover = ["wheel", "touchstart", "keydown", "pointerdown"];
+  let done = false;
+  const ro = new ResizeObserver(() => requestAnimationFrame(land));
+  function quit() { done = true; ro.disconnect(); takeover.forEach(t => window.removeEventListener(t, quit)); }
+  function land() {
+    if (done || location.hash !== target) return;
+    beforeLanding?.();
+    const root = document.documentElement;
+    const off = el.getBoundingClientRect().top
+      - (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0)
+      - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+    const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+    if (Math.abs(off) > 4 && !(off > 0 && atEnd)) el.scrollIntoView({ behavior: "instant" });
+  }
+  takeover.forEach(t => window.addEventListener(t, quit, { passive: true }));
+  document.fonts.ready.then(() => {
+    land();
+    ro.observe(document.querySelector("main"));
+    setTimeout(quit, 3000);
+  });
+}
+
+// The chapter rail: always beside the page on wide screens, and a drawer behind the Tracks button
+// on narrow ones. Either way it marks the chapter being read.
+function initRail() {
+  const rail = document.getElementById("rail");
+  const toggle = document.getElementById("rail-toggle");
+  if (!rail || !toggle) return;
+  const links = [...rail.querySelectorAll('a[href^="#"]')];
+  const sections = links.map(a => document.getElementById(a.hash.slice(1)));
+  const wide = window.matchMedia("(min-width: 1100px)");
+  const isOpen = () => rail.classList.contains("is-open");
+  function setOpen(open, returnFocus = true) {
+    if (wide.matches) open = false;
+    if (open === isOpen()) return;
+    rail.classList.toggle("is-open", open);
+    document.body.classList.toggle("menu-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const current = rail.querySelector('a[aria-current="true"]') || links[0];
+      requestAnimationFrame(() => current.focus({ preventScroll: true }));
+    } else if (returnFocus && rail.contains(document.activeElement)) toggle.focus();
+  }
+  toggle.addEventListener("click", () => setOpen(!isOpen()));
+  document.addEventListener("keydown", evt => {
+    if (evt.key === "Escape" && isOpen()) { evt.preventDefault(); setOpen(false); toggle.focus(); }
+  });
+  document.addEventListener("pointerdown", evt => {
+    if (isOpen() && !rail.contains(evt.target) && !toggle.contains(evt.target)) setOpen(false, false);
+  });
+  rail.addEventListener("focusout", evt => {
+    const next = evt.relatedTarget;
+    if (isOpen() && next && !rail.contains(next) && next !== toggle) setOpen(false, false);
+  });
+  rail.addEventListener("click", evt => { if (evt.target.closest("a")) setOpen(false, false); });
+  wide.addEventListener("change", () => setOpen(false, false));
+
+  // The current chapter is the last one whose top has passed a line a third of the way down the
+  // page; at the very bottom, the last one. The rail marks it and tags the chapter after it as
+  // next; on narrow screens the masthead names both, so the next chapter is always one tap away.
+  const hereNo = document.getElementById("here-no"), hereName = document.getElementById("here-name");
+  const nextLink = document.getElementById("next-link");
+  const nextNo = document.getElementById("next-no"), nextName = document.getElementById("next-name");
+  const numberOf = a => a.querySelector(".rail-no").textContent.trim();
+  let raf = null, current = -1;
+  function mark() {
+    raf = null;
+    const head = document.querySelector(".masthead").getBoundingClientRect().height;
+    const line = head + (window.innerHeight - head) * 0.33;
+    const root = document.documentElement;
+    const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+    let n = 0;
+    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top <= line) n = i; });
+    if (atEnd) n = sections.length - 1;
+    if (n === current) return;
+    current = n;
+    links.forEach((a, i) => {
+      if (i === n) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      a.toggleAttribute("data-next", i === n + 1);
+    });
+    hereNo.textContent = numberOf(links[n]);
+    hereName.textContent = links[n].dataset.short;
+    const next = links[n + 1];
+    nextLink.hidden = !next;
+    if (next) {
+      nextLink.href = next.hash;
+      nextNo.textContent = numberOf(next);
+      nextName.textContent = next.dataset.short;
+    }
+  }
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(mark); };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  new ResizeObserver(schedule).observe(document.querySelector("main"));
+  mark();
+}
+
+// "About this chart" notes open in place, under the chart's title, so the reader's selection and
+// scroll position stay put. Close returns focus to the button that opened the note.
+function initAbout() {
+  for (const btn of document.querySelectorAll(".about-btn")) {
+    const box = document.getElementById(btn.getAttribute("aria-controls"));
+    if (!box) continue;
+    const set = open => {
+      box.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    const close = () => { set(false); btn.focus({ preventScroll: true }); };
+    btn.addEventListener("click", () => set(box.hidden));
+    box.querySelector(".about-close")?.addEventListener("click", close);
+    box.addEventListener("keydown", evt => {
+      // Inside the song dialog, Escape closes the note first and leaves the dialog open.
+      if (evt.key === "Escape") { evt.preventDefault(); evt.stopPropagation(); close(); }
+    });
+  }
+}
+
 async function boot() {
   const [data, world] = await Promise.all([
     loadAtlas("data/atlas.json"),
@@ -81,7 +204,11 @@ async function boot() {
     dialog,
     onPickYear(year) {
       store.set({ year });
-      document.getElementById("heart").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      // Land with Track 01's top rule right under the masthead, so none of the Intro's readout shows
+      // above it. Computed here rather than left to scroll-margin, so it holds in every browser.
+      const head = document.querySelector(".masthead").getBoundingClientRect().height;
+      const top = document.getElementById("heart").getBoundingClientRect().top + window.scrollY - head;
+      window.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     },
   });
   initHeart(data, store, facts, dialog);
@@ -109,19 +236,16 @@ async function boot() {
     if (y) store.set({ year: y });
   });
   if (hashYear(years)) document.getElementById("heart").scrollIntoView();
-  if (showcaseTargets.includes(target)) {
-    // Chart rendering and font loading can move the anchor below its initial position.
-    document.fonts.ready.then(() => {
-      measureControls(); // fonts can rewrap the controls before the observer reports it
-      if (location.hash === target) document.querySelector(target).scrollIntoView({ behavior: "instant" });
-    });
-  }
+  // fonts can rewrap the crate's controls before the observer reports it
+  else landOnLoad(target, showcaseTargets.includes(target) ? measureControls : null);
   keepLinksOnTarget();
   window.hitAtlas = { data, store, facts, words, keywords, sound, shelf, dialog }; // handy for checking values in the console
 }
 
 function start() {
   applyTheme();
+  initRail(); // works before the data arrives
+  initAbout();
   if (!window.d3) {
     document.body.prepend(el("p", { class: "load-error", text: "Could not load D3. Check that billboard-year-end/site/d3.min.js is present." }));
     return;
