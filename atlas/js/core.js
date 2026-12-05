@@ -96,6 +96,9 @@ export function leaderOf(shares) {
 
 const CAT = { l: "love", j: "joy", s: "sadness", a: "anger", f: "anger", i: "insufficient" };
 
+// The release stamp also identifies the datasets that go with this module graph.
+export const dataUrl = path => path + new URL(import.meta.url).search;
+
 export async function loadAtlas(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`);

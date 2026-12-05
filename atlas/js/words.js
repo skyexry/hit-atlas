@@ -1,10 +1,10 @@
 // Track 02 · The words. Annual word bubbles, a word's trace over time, and the songs behind it.
-import { COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
+import { dataUrl, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
 import { gridRows } from "./more.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const INDEX_URL = "../billboard-year-end/data/lyric_term_index.json";
+const INDEX_URL = dataUrl("../billboard-year-end/data/lyric_term_index.json");
 const LOVE = "love";
 
 // One racial slur appears in the annual top words. It is masked on screen and counted in the data.

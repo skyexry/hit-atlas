@@ -1,9 +1,9 @@
 // Track 02 · Genre words: one genre's distinctive words (TF-IDF) beside its most-used words (frequency).
 // Source: lyric_keywords_1959-2026.csv, condensed by build_atlas_data.py into data/keywords.json.
-import { el, pct, yearLabel, GENRE_COLOR, genreBucket, showTip, hideTip, tipRow } from "./core.js";
+import { dataUrl, el, pct, yearLabel, GENRE_COLOR, genreBucket, showTip, hideTip, tipRow } from "./core.js";
 import { shown } from "./words.js";
 
-const KEYWORDS_URL = "data/keywords.json";
+const KEYWORDS_URL = dataUrl("data/keywords.json");
 const ALL = "1959-2025";
 const FEW = 10; // below this many eligible songs, one lyric can dominate a list
 

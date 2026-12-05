@@ -1,5 +1,5 @@
 // Hit Atlas · boot, shared state and URL hash.
-import { loadAtlas, el, applyTheme } from "./core.js";
+import { loadAtlas, dataUrl, el, applyTheme } from "./core.js";
 import { initOpening, storyFacts } from "./opening.js";
 import { initHeart } from "./heart.js";
 import { createSongDialog } from "./dialog.js";
@@ -188,8 +188,8 @@ function initAbout() {
 
 async function boot() {
   const [data, world] = await Promise.all([
-    loadAtlas("data/atlas.json"),
-    d3.json("../billboard-year-end/site/world.geojson"),
+    loadAtlas(dataUrl("data/atlas.json")),
+    d3.json(dataUrl("../billboard-year-end/site/world.geojson")),
   ]);
   const years = data.years.map(y => y.year);
   const lastPublished = data.years.filter(y => !y.est).at(-1).year;
@@ -252,7 +252,10 @@ function start() {
   }
   boot().catch(err => {
     console.error(err);
-    document.body.prepend(el("p", { class: "load-error", text: "Could not load the Hit Atlas data. Serve the repository over HTTP (for example, python3 -m http.server) and reload." }));
+    const message = location.protocol === "file:"
+      ? "To open Hit Atlas locally, start the web server and open the address in START.txt."
+      : "Hit Atlas could not finish opening. Reload the page to try again.";
+    document.body.prepend(el("p", { class: "load-error", role: "alert", text: message }));
   });
 }
 

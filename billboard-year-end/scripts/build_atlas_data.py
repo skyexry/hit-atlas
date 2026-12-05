@@ -10,6 +10,7 @@ with the published summaries, so the page shows the same numbers as the CSVs.
 """
 
 import csv
+import hashlib
 import json
 import re
 from collections import Counter, defaultdict
@@ -104,6 +105,38 @@ def keyword_views():
                 "tfidf": [t for _, t in sorted(g["tfidf"])],
             }
     return out
+
+
+def stamp_site_assets():
+    """Give the stylesheet, module graph and chart data a shared cache key on Pages."""
+    site = OUT.parent.parent
+    page = site / "index.html"
+    modules = sorted((site / "js").glob("*.js"))
+    assets = [site / "atlas.css", *modules, OUT, OUT.with_name("keywords.json"),
+              DATA / "lyric_term_index.json", ROOT / "site/d3.min.js", ROOT / "site/world.geojson"]
+    digest = hashlib.sha256()
+    for asset in assets:
+        digest.update(asset.relative_to(site.parent).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(asset.read_bytes()).digest())
+    stamp = "?v=" + digest.hexdigest()[:12]
+    imports = {"./js/" + p.name: "./js/" + p.name + stamp for p in modules}
+    head = "\n".join([
+        "  <!-- atlas release assets -->",
+        f'  <link rel="stylesheet" href="atlas.css{stamp}">',
+        f'  <script defer src="../billboard-year-end/site/d3.min.js{stamp}"></script>',
+        '  <script type="importmap">',
+        json.dumps({"imports": imports}, indent=2),
+        '  </script>',
+        f'  <script type="module" src="js/main.js{stamp}"></script>',
+        "  <!-- end atlas release assets -->",
+    ])
+    html = page.read_text(encoding="utf-8")
+    updated, count = re.subn(r"  <!-- atlas release assets -->.*?<!-- end atlas release assets -->",
+                             lambda _: head, html, flags=re.S)
+    if count != 1:
+        raise ValueError("Expected one release asset block in atlas/index.html")
+    if updated != html:
+        page.write_text(updated, encoding="utf-8")
 
 
 def main():
@@ -348,6 +381,7 @@ def main():
         json.dumps({"fields": {"freq": ["term", "songs", "occurrences", "rate_x1000"],
                                "tfidf": ["term", "songs", "occurrences", "rate_x1000", "tfidf_x1e6"]},
                     "periods": keywords}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    stamp_site_assets()
     old = OUT.parent / "heart.json"  # earlier name of this file
     if old.exists():
         old.unlink()
