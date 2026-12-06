@@ -1,7 +1,7 @@
 // The shared song dialog: pull a record from any chapter, inspect its lyric, listen, compare its sound.
 import {
   FEELINGS, FEELING, GENRE_COLOR, genreBucket, COLORS,
-  pct, yearLabel, el, showTip, hideTip, tipRow, statusText, reducedMotion,
+  pct, yearLabel, el, dataUrl, showTip, hideTip, tipRow, statusText, reducedMotion,
 } from "./core.js";
 import { drawSongRecord, spiralPath, largeGroove } from "./record.js";
 import { fetchArtwork, embedFrame, spotifyTrackUrl, spotifySearchUrl } from "./listen.js";
@@ -34,7 +34,7 @@ const songShares = song => (song.shares
 
 // ── Local lyric fixtures, checked against the published annotation ─────────
 let fixturesPromise = null;
-async function loadLyricFixture(songId) {
+async function localLyricFixture(songId) {
   if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return null;
   if (!fixturesPromise) {
     fixturesPromise = fetch(FIXTURES_URL, { cache: "no-store" })
@@ -44,7 +44,7 @@ async function loadLyricFixture(songId) {
   const fixtures = await fixturesPromise;
   if (!fixtures) return null;
   if (fixtures.songs?.[songId]) return fixtures.songs[songId];
-  if (fixtures.perSong === false) return null;
+  if (fixtures.perSong === false || (fixtures.ids && !fixtures.ids.includes(songId))) return null;
   try {
     const response = await fetch(`local/lyrics/${encodeURIComponent(songId)}.json`);
     return response.ok ? await response.json() : null;
@@ -52,13 +52,32 @@ async function loadLyricFixture(songId) {
     return null;
   }
 }
+let excerptsPromise;
+async function loadLyricFixture(songId, reviewSongs) {
+  if (reviewSongs.has(songId)) return reviewSongs.get(songId);
+  const local = await localLyricFixture(songId);
+  if (local) return local;
+  excerptsPromise ??= fetch(dataUrl("data/lyric-excerpts.json"))
+    .then(response => {
+      if (!response.ok) throw new Error("Lyric excerpts unavailable");
+      return response.json();
+    }).catch(() => { excerptsPromise = null; return {}; });
+  return (await excerptsPromise)[songId] ?? null;
+}
 // A transcript lines up when it has the same segments at the same lyric positions.
 // Published positions are rounded to 0.1%, so boundaries may differ by up to 0.11 points.
 function alignment(song, fixture) {
   if (!fixture) return { ok: false, kind: "none" };
   const a = song.segments, b = fixture.segments;
+  if (!Array.isArray(b) || typeof fixture.source?.name !== "string")
+    return { ok: false, kind: "mismatch", reason: "Incomplete transcript" };
   if (a.length !== b.length) return { ok: false, kind: "mismatch", reason: `The local transcript splits into ${b.length} segments; the annotation has ${a.length}` };
   for (let i = 0; i < a.length; i++) {
+    const part = b[i];
+    if (!part || !Number.isFinite(part.start) || !Number.isFinite(part.end) ||
+        part.start < 0 || part.end > 1 || part.end <= part.start || typeof part.text !== "string") {
+      return { ok: false, kind: "mismatch", reason: `Invalid transcript at segment ${i + 1}` };
+    }
     if (Math.abs(a[i].start - b[i].start) > 0.0011 || Math.abs(a[i].end - b[i].end) > 0.0011) {
       return { ok: false, kind: "mismatch", reason: `Segment ${i + 1} spans ${span(b[i].start, b[i].end)} in the local transcript but ${span(a[i].start, a[i].end)} in the annotation` };
     }
@@ -75,6 +94,32 @@ export function createSongDialog(data, store) {
   // Inspector state: one selection shared by the record, the strip, and the turn buttons.
   // annOpen: the reader's own choice for "Annotation details" on this song (null until they toggle it).
   const ins = { song: null, entry: null, mode: "segment", index: 0, fixture: null, align: { ok: false, kind: "none" }, labels: [], annOpen: null };
+  let reviewSongs = new Map();
+  const reviewInput = $("sd-review-file"), reviewStatus = $("sd-review-status");
+  reviewInput.addEventListener("change", async () => {
+    const file = reviewInput.files[0];
+    if (!file) return;
+    reviewInput.disabled = true;
+    reviewStatus.textContent = "Checking the lyric file…";
+    try {
+      const library = JSON.parse(await file.text()).songs;
+      const next = new Map();
+      for (const song of data.songs) {
+        if (song.annotationSourceId || !song.segments) continue;
+        const fixture = library?.[song.id];
+        if (fixture && alignment(song, fixture).ok) next.set(song.id, fixture);
+      }
+      if (!next.size) throw new Error("No matching songs");
+      reviewSongs = next;
+      reviewStatus.textContent = `Loaded lyrics for ${next.size.toLocaleString("en-US")} songs in this tab.`;
+      if (dlg.open && ins.entry) await mountInspector(ins.entry, ins.mode, ins.index);
+    } catch {
+      reviewStatus.textContent = "Choose a Hit Atlas lyric review JSON file with matching segment boundaries.";
+    } finally {
+      reviewInput.value = "";
+      reviewInput.disabled = false;
+    }
+  });
   let hitLayer = null, selPath = null, groovePaths = [];
   // Step through the lyric one segment (or turn) at a time, beside what is being read.
   const pager = { box: $("sd-pager"), prev: $("sd-ins-prev"), next: $("sd-ins-next") };
@@ -197,7 +242,9 @@ export function createSongDialog(data, store) {
 
   function lyricBlock(s) {
     if (!ins.align.ok) return null;
-    return el("p", { class: "ins-lyric", style: `--tone:${FEELING[s.cat].color}`, text: ins.fixture.segments[s.i].text });
+    const text = ins.fixture.segments[s.i].text;
+    if (!text.trim()) return el("p", { class: "ins-unavailable", text: "No readable lyrics in this segment." });
+    return el("p", { class: "ins-lyric", style: `--tone:${FEELING[s.cat].color}`, text });
   }
 
   // When the lines can't be shown, say so in plain words where they would be, and point to where
@@ -205,12 +252,12 @@ export function createSongDialog(data, store) {
   function fallbackNote() {
     if (ins.align.ok) return null;
     if (ins.align.kind === "mismatch") {
-      return el("p", { class: "ins-unavailable" }, "Lyric lines are hidden for this song: the local transcript doesn’t line up with the annotation, so lines could land under the wrong feeling. The position and labels above come from the annotation.");
+      return el("p", { class: "ins-unavailable" }, "This transcript has different segment boundaries. Only Astra’s labels are shown.");
     }
     const q = encodeURIComponent(`${ins.entry.title} ${ins.entry.artist}`);
     return el("p", { class: "ins-unavailable" },
-      "Lyric lines aren’t shown here: Hit Atlas publishes where each segment sits and how Astra labeled it, not the lyric text. To check a label, find this part of the song in its lyrics: ",
-      el("a", { href: `https://genius.com/search?q=${q}`, target: "_blank", rel: "noopener", text: "search Genius ↗" }), ".");
+      "No matched text is loaded for this song. ",
+      el("a", { href: `https://genius.com/search?q=${q}`, target: "_blank", rel: "noopener", text: "Find lyrics on Genius ↗" }), ".");
   }
 
   // Astra's note, where it left one (a few hundred segments): beside the label, so the reader can
@@ -234,10 +281,11 @@ export function createSongDialog(data, store) {
     };
     const blocks = segs.length === 1 ? [rowsFor(segs[0])]
       : segs.map(sg => el("div", { class: "ann-block" }, el("p", { class: "ann-seg", text: segNameText(sg.i) }), rowsFor(sg)));
+    const src = ins.fixture?.source;
     const source = ins.align.ok
-      ? [`A local ${ins.fixture.source.name} transcript, checked against the annotation and never published. `,
-        ins.fixture.source.url ? el("a", { href: ins.fixture.source.url, target: "_blank", rel: "noopener", text: "Source ↗" }) : null]
-      : ins.align.kind === "mismatch" ? [`Hidden. ${ins.align.reason}.`] : ["Not published. Positions are shares of the lyric’s characters."];
+      ? [`${src.name}. ${src.excerpt ? "Only the matching excerpt is shown." : (src.alignment || "Segment boundaries match the annotation") + "."} `,
+        /^https?:\/\//i.test(src.url || "") ? el("a", { href: src.url, target: "_blank", rel: "noopener", text: "Source ↗" }) : null]
+      : ins.align.kind === "mismatch" ? [`Hidden. ${ins.align.reason}.`] : ["Positions are shares of the lyric’s characters."];
     const summary = el("summary", { text: "Annotation details" });
     const details = el("details", { class: "ann-details" }, summary, ...blocks,
       el("dl", { class: "ann-list ann-source" }, el("dt", { text: "Lyric lines" }), el("dd", {}, ...source)));
@@ -392,7 +440,7 @@ export function createSongDialog(data, store) {
     $("sd-key-dot").hidden = kinds.size < 2;
   }
 
-  async function mountInspector(entry) {
+  async function mountInspector(entry, mode = "segment", index = 0) {
     const request = ++inspectorRequest;
     const song = entry.song;
     ins.song = song; ins.entry = entry; ins.mode = "segment"; ins.index = 0; ins.annOpen = null;
@@ -403,6 +451,7 @@ export function createSongDialog(data, store) {
     $("sd-range").hidden = true;
     pager.box.hidden = true;
     lead.hidden = true;
+    $("sd-review").hidden = true;
     if (!song.segments) {
       ins.labels = [];
       buildStrip(song);
@@ -414,7 +463,7 @@ export function createSongDialog(data, store) {
     $("sd-sections").replaceChildren();
     $("sd-key-names").hidden = true;
     box.replaceChildren(el("p", { class: "fine", text: "Loading lyric segments…" }));
-    const fixture = await loadLyricFixture(song.annotationSourceId || song.id);
+    const fixture = await loadLyricFixture(song.annotationSourceId || song.id, reviewSongs);
     if (request !== inspectorRequest || !dlg.open) return;
     $("sd-modes").hidden = false;
     pager.box.hidden = false;
@@ -426,11 +475,13 @@ export function createSongDialog(data, store) {
     lead.textContent = `Astra read the whole lyric, then labeled ${n === 1 ? "its one segment" : `each of its ${n} segments`}. ` + (ins.align.ok
       ? "Select a part of the record or the strip to read its lines and judge the label for yourself."
       : "Select a part of the record or the strip to see how Astra labeled it.");
+    if (fixture?.source?.excerpt && ins.align.ok) lead.textContent = "Select a segment to read a matching excerpt from the public-domain hymn.";
+    $("sd-review").hidden = ins.align.ok && !fixture.source.excerpt && !reviewSongs.size;
     lead.hidden = false;
     buildStrip(song);
     setKey();
     hitLayer.replaceChildren();
-    select("segment", 0, { announce: false });
+    select(mode, index, { announce: false });
   }
 
   // ── Render ──

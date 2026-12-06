@@ -1,0 +1,14 @@
+{
+  "S_e04bec0e1a4abcec": {
+    "source": {
+      "name": "Trinity Psalter Hymnal 433, public-domain text",
+      "url": "https://hymnary.org/hymn/TPH2018/433",
+      "excerpt": true
+    },
+    "segments": [
+      { "start": 0, "end": 0.45785441, "text": "Amazing grace, how sweet the sound\nThat saved a wretch like me" },
+      { "start": 0.45785441, "end": 0.91954023, "text": "Bright shining as the sun" },
+      { "start": 0.91954023, "end": 1, "text": "was lost, but now am found" }
+    ]
+  }
+}
