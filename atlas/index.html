@@ -13,28 +13,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&display=swap">
   <!-- atlas release assets -->
-  <link rel="stylesheet" href="atlas.css?v=d5fa3f8fbbe3">
-  <script defer src="../billboard-year-end/site/d3.min.js?v=d5fa3f8fbbe3"></script>
+  <link rel="stylesheet" href="atlas.css?v=78a85bbca6cc">
+  <script defer src="../billboard-year-end/site/d3.min.js?v=78a85bbca6cc"></script>
   <script type="importmap">
 {
   "imports": {
-    "./js/core.js": "./js/core.js?v=d5fa3f8fbbe3",
-    "./js/dialog.js": "./js/dialog.js?v=d5fa3f8fbbe3",
-    "./js/heart.js": "./js/heart.js?v=d5fa3f8fbbe3",
-    "./js/keywords.js": "./js/keywords.js?v=d5fa3f8fbbe3",
-    "./js/listen.js": "./js/listen.js?v=d5fa3f8fbbe3",
-    "./js/main.js": "./js/main.js?v=d5fa3f8fbbe3",
-    "./js/more.js": "./js/more.js?v=d5fa3f8fbbe3",
-    "./js/opening.js": "./js/opening.js?v=d5fa3f8fbbe3",
-    "./js/origins.js": "./js/origins.js?v=d5fa3f8fbbe3",
-    "./js/record.js": "./js/record.js?v=d5fa3f8fbbe3",
-    "./js/shelf.js": "./js/shelf.js?v=d5fa3f8fbbe3",
-    "./js/sound.js": "./js/sound.js?v=d5fa3f8fbbe3",
-    "./js/words.js": "./js/words.js?v=d5fa3f8fbbe3"
+    "./js/core.js": "./js/core.js?v=78a85bbca6cc",
+    "./js/dialog.js": "./js/dialog.js?v=78a85bbca6cc",
+    "./js/heart.js": "./js/heart.js?v=78a85bbca6cc",
+    "./js/keywords.js": "./js/keywords.js?v=78a85bbca6cc",
+    "./js/listen.js": "./js/listen.js?v=78a85bbca6cc",
+    "./js/main.js": "./js/main.js?v=78a85bbca6cc",
+    "./js/more.js": "./js/more.js?v=78a85bbca6cc",
+    "./js/opening.js": "./js/opening.js?v=78a85bbca6cc",
+    "./js/origins.js": "./js/origins.js?v=78a85bbca6cc",
+    "./js/pickers.js": "./js/pickers.js?v=78a85bbca6cc",
+    "./js/record.js": "./js/record.js?v=78a85bbca6cc",
+    "./js/shelf.js": "./js/shelf.js?v=78a85bbca6cc",
+    "./js/sound.js": "./js/sound.js?v=78a85bbca6cc",
+    "./js/words.js": "./js/words.js?v=78a85bbca6cc"
   }
 }
   </script>
-  <script type="module" src="js/main.js?v=d5fa3f8fbbe3"></script>
+  <script type="module" src="js/main.js?v=78a85bbca6cc"></script>
   <!-- end atlas release assets -->
 </head>
 <body>
@@ -59,7 +60,7 @@
     <li><a href="#heart" data-short="Lyric feelings"><span class="rail-no">01</span><span class="rail-name">Lyric feelings</span></a></li>
     <li><a href="#words" data-short="Lyric words"><span class="rail-no">02</span><span class="rail-name">Lyric words</span></a></li>
     <li><a href="#origins" data-short="Artist origins"><span class="rail-no">03</span><span class="rail-name">Artist origins</span></a></li>
-    <li><a href="#sound" data-short="Sound and mood"><span class="rail-no">04</span><span class="rail-name">Sound and mood</span></a></li>
+    <li><a href="#sound" data-short="Lyrics vs. sound"><span class="rail-no">04</span><span class="rail-name">Lyrics vs. sound</span></a></li>
     <li><a href="#shelf" data-short="Record shelf"><span class="rail-no">05</span><span class="rail-name">Record shelf</span></a></li>
     <li class="rail-notes"><a href="#notes" data-short="Data &amp; method"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Data &amp; method</span></a></li>
   </ol>
@@ -165,8 +166,7 @@
     <div class="controls" role="group" aria-label="Year and feeling">
       <div class="year-picker">
         <button type="button" class="icon-btn" id="year-prev" aria-label="Previous year">◀</button>
-        <label class="sr-only" for="year-select">Chart year</label>
-        <select id="year-select"></select>
+        <button type="button" class="picker-trigger" id="year-select">Chart year</button>
         <button type="button" class="icon-btn" id="year-next" aria-label="Next year">▶</button>
       </div>
       <div class="chip-row" id="emotion-chips" role="group" aria-label="Focus a feeling"></div>
@@ -295,8 +295,7 @@
       <div class="year-picker">
         <button type="button" class="icon-btn" id="w-play" aria-label="Play through the years" aria-pressed="false">▶</button>
         <button type="button" class="icon-btn" id="w-prev" aria-label="Previous year">◀</button>
-        <label class="sr-only" for="w-year">Chart year</label>
-        <select id="w-year"></select>
+        <button type="button" class="picker-trigger" id="w-year">Chart year</button>
         <button type="button" class="icon-btn" id="w-next" aria-label="Next year">▶</button>
       </div>
       <form class="word-search" id="w-search" role="search">
@@ -401,10 +400,10 @@
     <div class="controls" role="group" aria-label="Choose years for the origin views">
       <div class="chip-row" id="era-chips" role="group" aria-label="Eras"></div>
       <div class="range-picker">
-        <label for="from-year">From</label>
-        <select id="from-year"></select>
-        <label for="to-year">to</label>
-        <select id="to-year"></select>
+        <span>From</span>
+        <button type="button" class="picker-trigger" id="from-year">From</button>
+        <span>to</span>
+        <button type="button" class="picker-trigger" id="to-year">to</button>
       </div>
     </div>
 
@@ -457,17 +456,17 @@
     <div class="origin-detail">
       <section class="panel panel-tree" aria-labelledby="tree-title">
         <div class="tree-top">
-          <h3 id="tree-title">Artists from one origin</h3>
-          <label class="inline-select"><span class="sr-only">Origin</span><select id="origin-select"></select></label>
+          <h3 id="tree-title">Artists by origin</h3>
+          <button type="button" class="picker-trigger" id="origin-select">Origin</button>
         </div>
         <p class="panel-sub" id="tree-head"></p>
         <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
         <div id="origin-tree" class="origin-tree"></div>
         <div class="tree-legend" id="tree-legend"></div>
         <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-tree">About this chart</button></p>
-        <div class="about" id="about-tree" role="region" aria-label="About this chart: artists from one origin" hidden>
+        <div class="about" id="about-tree" role="region" aria-label="About this chart: artists by origin" hidden>
           <button type="button" class="about-close" aria-label="Close this note">×</button>
-          <p><b>Reading it.</b> Each tile is one artist from the selected origin. Its area is the artist’s credited chart appearances in the chosen years; each co-credited artist gets one appearance per entry. Its color is the artist’s main chart genre, from the genre tags in Track 01. The tiles use a squarified layout (Bruls, Huizing &amp; van Wijk 2000).</p>
+          <p><b>Reading it.</b> Each tile is one artist. Choose a place to filter the chart, or All origins to include every artist with a documented origin. Its area is the artist’s credited chart appearances in the chosen years; each co-credited artist gets one appearance per entry. Its color is the artist’s main chart genre, from the genre tags in Track 01. The tiles use a squarified layout (Bruls, Huizing &amp; van Wijk 2000).</p>
           <p><b>Names.</b> Hit Atlas files the credit “Paul &amp; Linda McCartney” under the name “Paul”; the artist panel shows the Wikipedia title where it differs.</p>
           <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1007/978-3-7091-6783-0_4" target="_blank" rel="noopener">Bruls, Huizing &amp; van Wijk (2000) <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a></p>
         </div>
@@ -475,7 +474,7 @@
       <aside class="panel panel-artist" aria-labelledby="artist-title">
         <div class="tree-top">
           <h3 id="artist-title">Their records</h3>
-          <label class="inline-select"><span class="sr-only">Artist</span><select id="artist-select"></select></label>
+          <button type="button" class="picker-trigger" id="artist-select">Artist</button>
         </div>
         <div id="artist-detail" aria-live="polite"></div>
       </aside>
@@ -492,23 +491,26 @@
     <header class="chapter-head">
       <p class="track-mark">Track 04</p>
       <h2 id="sound-title">Do sad songs sound sad?</h2>
-      <p class="dek">“Last Christmas” sounds upbeat. Why do its lyrics feel so sad?</p>
     </header>
 
-    <div class="controls" role="group" aria-label="Choose years">
-      <div class="year-picker">
-        <button type="button" class="icon-btn" id="sound-prev" aria-label="Previous year">◀</button>
-        <label class="sr-only" for="sound-year">Years</label>
-        <select id="sound-year"></select>
-        <button type="button" class="icon-btn" id="sound-next" aria-label="Next year">▶</button>
+    <div class="sound-example" id="sound-example" hidden>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><g></g></svg>
+      <div>
+        <h3>Last Christmas <span>Wham!</span></h3>
+        <p>The words tell a story of heartbreak. Listen to the bright synths behind them.</p>
+        <button type="button" class="lc-preview" id="sound-listen" aria-expanded="false" aria-controls="sound-player"><span class="lc-play" aria-hidden="true">▶</span> Listen to the song</button>
       </div>
+      <div id="sound-player" hidden></div>
     </div>
 
     <figure class="panel panel-compare sound-tiles" id="sound-tiles">
-      <figcaption class="panel-head">
-        <h3 id="compare-title">What share of each group sounds bright?</h3>
-        <p class="panel-sub">Each row holds the songs whose lyric text is mostly sad or angry, or mostly joyful or loving. A recording counts as bright-sounding when its audio valence, a 0–1 estimate of how positive it sounds, is above 0.5.</p>
-        <p class="hint">Choose a year above, then open a song below that breaks the pattern.</p>
+      <figcaption class="panel-head sound-compare-head">
+        <h3 id="compare-title">How many songs sound upbeat?</h3>
+        <div class="year-picker">
+          <button type="button" class="icon-btn" id="sound-prev" aria-label="Previous year">◀</button>
+          <button type="button" class="picker-trigger" id="sound-year">Years</button>
+          <button type="button" class="icon-btn" id="sound-next" aria-label="Next year">▶</button>
+        </div>
       </figcaption>
       <div class="compare" id="compare-rows" aria-live="polite"></div>
       <p class="fine" id="compare-note"></p>
@@ -516,69 +518,75 @@
       <div class="about" id="about-compare" role="region" aria-label="About this chart: bright-sounding songs by lyric feeling" hidden>
         <button type="button" class="about-close" aria-label="Close this note">×</button>
         <p><b>The groups.</b> From Astra’s labels: songs with at least 50% of their lyric text sad or angry (top row), or joyful or loving (bottom row). Songs that reach neither cutoff are left out.</p>
-        <p><b>Bright-sounding</b> means a valence above 0.5 on ReccoBeats’ 0–1 scale. Valence is a model’s estimate of how positive a recording sounds, not a listener rating or a measure of timbre. The 50% and 0.5 cutoffs are project choices.</p>
+        <p><b>Upbeat</b> here means a valence above 0.5 on ReccoBeats’ 0–1 scale. Valence is a model’s estimate of how positive a recording sounds, not a listener rating or a measure of timbre. The 50% and 0.5 cutoffs are project choices.</p>
         <p><b>The songs.</b> <span id="m-sound-coverage"></span> Each song counts once, at its best rank; ties go to the earlier year. Earlier years have only a few dozen matches, so the chapter starts in 2021. The 2026 estimate is partial, and its matched audio leans toward higher-ranked songs.</p>
         <p><b>Related research.</b> Naseri et al. (2022) studied about a million songs with mood labels drawn from listeners’ playlists and found that whether lyrics or acoustics predicted a mood better depended on the mood. That supports treating a lyric’s feeling and a recording’s sound as separate signals. The shares in this chart are Hit Atlas’s own results. <span id="rr-sound"></span></p>
         <p class="about-src"><b>Sources.</b> <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/audio_features.csv" target="_blank" rel="noopener">audio_features.csv <span aria-hidden="true">↗</span></a> · <a href="js/sound.js" target="_blank" rel="noopener">sound.js <span aria-hidden="true">↗</span></a> · <a href="https://arxiv.org/abs/2207.05680" target="_blank" rel="noopener">Naseri et al. (2022) <span aria-hidden="true">↗</span></a></p>
       </div>
     </figure>
 
-    <div class="exceptions">
-      <section class="panel" aria-labelledby="exc-sad-title">
-        <h3 id="exc-sad-title">Sad words, bright sound</h3>
-        <p class="panel-sub">Strongly sad or angry lyrics, a stricter cutoff than the comparison above, with valence above 0.5. Highest valence first.</p>
-        <ol id="exc-sad" class="exc-list"></ol>
-      </section>
-      <section class="panel" aria-labelledby="exc-glad-title">
-        <h3 id="exc-glad-title">Bright words, dark sound</h3>
-        <p class="panel-sub">Strongly joyful or loving lyrics with valence at or below 0.5. Lowest valence first.</p>
-        <ol id="exc-glad" class="exc-list"></ol>
-      </section>
-    </div>
+    <details class="disclosure sound-extra">
+      <summary>Hear the exceptions</summary>
+      <div class="exceptions">
+        <section class="panel" aria-labelledby="exc-sad-title">
+          <h3 id="exc-sad-title">Sad words, bright sound</h3>
+          <p class="panel-sub">Strongly sad or angry lyrics, a stricter cutoff than the comparison above, with valence above 0.5. Highest valence first.</p>
+          <ol id="exc-sad" class="exc-list"></ol>
+        </section>
+        <section class="panel" aria-labelledby="exc-glad-title">
+          <h3 id="exc-glad-title">Bright words, dark sound</h3>
+          <p class="panel-sub">Strongly joyful or loving lyrics with valence at or below 0.5. Lowest valence first.</p>
+          <ol id="exc-glad" class="exc-list"></ol>
+        </section>
+      </div>
+    </details>
 
-    <figure class="panel panel-swarm">
-      <figcaption class="panel-head">
-        <h3 id="swarm-title">How the sound differs by what the lyrics feel</h3>
-        <div class="explore-controls">
-          <label class="range-picker"><span>Feature</span><select id="sound-feature"></select></label>
-          <div class="seg-field" id="sound-group" role="group" aria-labelledby="sound-group-label">
-            <span class="seg-label" id="sound-group-label">Group by</span>
-            <span class="seg-toggle">
-              <button type="button" data-group="feeling" aria-pressed="true">Main lyric feeling</button>
-              <button type="button" data-group="genre" aria-pressed="false">Genre</button>
-            </span>
+    <details class="disclosure sound-extra" id="sound-explore">
+      <summary>Explore the sound data</summary>
+      <figure class="panel panel-swarm">
+        <figcaption class="panel-head">
+          <h3 id="swarm-title">How the sound differs by what the lyrics feel</h3>
+          <div class="explore-controls">
+            <label class="range-picker"><span>Feature</span><select id="sound-feature"></select></label>
+            <div class="seg-field" id="sound-group" role="group" aria-labelledby="sound-group-label">
+              <span class="seg-label" id="sound-group-label">Group by</span>
+              <span class="seg-toggle">
+                <button type="button" data-group="feeling" aria-pressed="true">Main lyric feeling</button>
+                <button type="button" data-group="genre" aria-pressed="false">Genre</button>
+              </span>
+            </div>
+            <div class="seg-field" id="sound-view" role="group" aria-labelledby="sound-view-label">
+              <span class="seg-label" id="sound-view-label">Show</span>
+              <span class="seg-toggle">
+                <button type="button" data-view="summary" aria-pressed="true">Summary</button>
+                <button type="button" data-view="songs" aria-pressed="false">Every song</button>
+              </span>
+            </div>
           </div>
-          <div class="seg-field" id="sound-view" role="group" aria-labelledby="sound-view-label">
-            <span class="seg-label" id="sound-view-label">Show</span>
-            <span class="seg-toggle">
-              <button type="button" data-view="summary" aria-pressed="true">Summary</button>
-              <button type="button" data-view="songs" aria-pressed="false">Every song</button>
-            </span>
-          </div>
+          <p class="panel-sub" id="swarm-sub"></p>
+        </figcaption>
+        <p class="sound-takeaway" id="sound-takeaway" aria-live="polite"></p>
+        <p class="sum-key" id="sound-key"></p>
+        <div class="swarm-wrap">
+          <svg id="sound-summary" role="img"></svg>
+          <svg id="sound-swarm" role="img" style="display:none"></svg>
         </div>
-        <p class="panel-sub" id="swarm-sub"></p>
-      </figcaption>
-      <p class="sound-takeaway" id="sound-takeaway" aria-live="polite"></p>
-      <p class="sum-key" id="sound-key"></p>
-      <div class="swarm-wrap">
-        <svg id="sound-summary" role="img"></svg>
-        <svg id="sound-swarm" role="img" style="display:none"></svg>
-      </div>
-      <p class="sound-corr" id="sound-corr"></p>
-      <p class="chart-foot"><span class="cf-src">Sources: audio features from ReccoBeats; lyric feelings labeled by Astra; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-explore">About this chart</button></p>
-      <div class="about" id="about-explore" role="region" aria-label="About this chart: how the sound differs" hidden>
-        <button type="button" class="about-close" aria-label="Close this note">×</button>
-        <p><b>Summary.</b> For each group, the dot is the median and the bar the middle half of its songs (25th to 75th percentile). The dashed line is the median of all songs, and the shaded band is the range where the highest and lowest groups overlap. Groups under 10 songs are drawn but left out of the takeaway. Grouped by genre, a song counts in each of its tags.</p>
-        <p><b>Every song.</b> One dot per song at its exact value; up and down only separates dots, and the tick marks the median. Select a dot to open its record.</p>
-        <p><b>The correlation note</b> uses Pearson’s r between each of the four lyric-feeling shares and each of the four 0–1 audio features, 16 pairs in all, and names the strongest. It reports barely any link when r is within 0.1 of zero, a weak link within 0.3, a moderate link within 0.5, and a strong link beyond that. These are rules of thumb, not significance tests. r² is the share of variation the two measures have in common. A single year has under 100 songs, so its strongest pair can run high by chance.</p>
-        <p class="about-src"><b>Sources.</b> <a href="https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/correlat.htm" target="_blank" rel="noopener">NIST correlation formula <span aria-hidden="true">↗</span></a> · <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="js/sound.js" target="_blank" rel="noopener">sound.js <span aria-hidden="true">↗</span></a></p>
-      </div>
-    </figure>
+        <p class="sound-corr" id="sound-corr"></p>
+        <p class="chart-foot"><span class="cf-src">Sources: audio features from ReccoBeats; lyric feelings labeled by Astra; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-explore">About this chart</button></p>
+        <div class="about" id="about-explore" role="region" aria-label="About this chart: how the sound differs" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Summary.</b> For each group, the dot is the median and the bar the middle half of its songs (25th to 75th percentile). The dashed line is the median of all songs, and the shaded band is the range where the highest and lowest groups overlap. Groups under 10 songs are drawn but left out of the takeaway. Grouped by genre, a song counts in each of its tags.</p>
+          <p><b>Every song.</b> One dot per song at its exact value; up and down only separates dots, and the tick marks the median. Select a dot to open its record.</p>
+          <p><b>Joy and danceability.</b> With Danceability selected, the note reports Pearson’s r between each song’s share of joyful lyric text and its danceability score. This pair had the strongest correlation among the 16 feeling–audio pairs tested across all years. The same pair is shown for individual years, where the samples are smaller.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://www.itl.nist.gov/div898/software/dataplot/refman2/auxillar/correlat.htm" target="_blank" rel="noopener">NIST correlation formula <span aria-hidden="true">↗</span></a> · <a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="js/sound.js" target="_blank" rel="noopener">sound.js <span aria-hidden="true">↗</span></a></p>
+        </div>
+      </figure>
 
-    <details class="table-view">
-      <summary id="sound-table-summary">Table view</summary>
-      <div class="sum-scroll"><table id="sound-summary-table" class="sum-table"></table></div>
-      <div class="table-scroll"><table id="sound-table"></table></div>
+      <details class="table-view">
+        <summary id="sound-table-summary">Table view</summary>
+        <div class="sum-scroll"><table id="sound-summary-table" class="sum-table"></table></div>
+        <div class="table-scroll"><table id="sound-table"></table></div>
+      </details>
     </details>
   </section>
 
@@ -592,8 +600,7 @@
     <div class="shelf-controls">
       <div class="year-picker">
         <button type="button" class="icon-btn" id="shelf-prev" aria-label="Earlier year">◀</button>
-        <label class="sr-only" for="shelf-year">Shelf year</label>
-        <select id="shelf-year"></select>
+        <button type="button" class="picker-trigger" id="shelf-year">Shelf year</button>
         <button type="button" class="icon-btn" id="shelf-next" aria-label="Later year">▶</button>
       </div>
       <form class="shelf-search" id="shelf-search" role="search">

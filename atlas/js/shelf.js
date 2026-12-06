@@ -3,6 +3,7 @@
 // picture sleeve (Spotify cover art); every other single gets a die-cut company sleeve printed with
 // its title, artist, rank, and year. The shelf previews two rows and grows in the page itself, never
 // in an inner scroll area (more.js).
+import { yearPicker } from "./pickers.js";
 import { el, yearLabel } from "./core.js";
 import { drawSongRecord } from "./record.js";
 import { fetchArtwork } from "./listen.js";
@@ -20,7 +21,7 @@ export function initShelf(data, dialog) {
   const headLabel = document.getElementById("shelf-head-label");
   const headN = document.getElementById("shelf-head-n");
   const input = document.getElementById("shelf-q");
-  const yearSel = document.getElementById("shelf-year");
+  const setYearLabel = yearPicker("shelf-year", "Shelf year", data.years, showYear);
   const prevBtn = document.getElementById("shelf-prev");
   const nextBtn = document.getElementById("shelf-next");
   const count = document.getElementById("shelf-count");
@@ -34,7 +35,7 @@ export function initShelf(data, dialog) {
 
   const pictures = all.filter(e => e.spotify).length;
   document.getElementById("shelf-note").textContent = `Picture sleeves use Spotify cover art for the ${pictures} entries whose recordings Hit Atlas matched. The record peeking out of each sleeve is the song’s lyric record from Track 01, with plain grooves where the lyric isn’t annotated.`;
-  yearSel.replaceChildren(...newest.map(y => el("option", { value: y, text: label(y) })));
+  setYearLabel(year);
 
   const more = createMore({
     primary: document.getElementById("shelf-more"),
@@ -63,7 +64,7 @@ export function initShelf(data, dialog) {
 
   function load() {
     list = query ? all.filter(e => { const s = keyOf.get(e); return query.split(" ").every(t => s.includes(t)); }) : data.entries.get(year);
-    yearSel.value = String(year);
+    setYearLabel(year);
     prevBtn.disabled = !query && year === years[0];
     nextBtn.disabled = !query && year === years.at(-1);
     headLabel.textContent = query ? `“${typed}”` : label(year);
@@ -176,7 +177,6 @@ export function initShelf(data, dialog) {
     search(input.value);
     if (list.length) focusItem(0);
   });
-  yearSel.addEventListener("change", () => showYear(+yearSel.value));
   const step = d => { const i = years.indexOf(year) + d; if (i >= 0 && i < years.length) showYear(years[i]); };
   prevBtn.addEventListener("click", () => step(-1));
   nextBtn.addEventListener("click", () => step(1));

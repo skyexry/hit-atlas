@@ -1,7 +1,8 @@
 // Track 04 · Sad words, happy sound. How the recorded sound of 2021–2026 hits lines up with their lyrics.
+import { yearPicker } from "./pickers.js";
 import { FEELINGS, FEELING, NAMED_GENRES, GENRE_COLOR, genreBucket, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
-import { listenLink } from "./listen.js";
+import { embedFrame, listenLink } from "./listen.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const FIRST_YEAR = 2021; // audio coverage is dense from here on (92% of entries matched)
@@ -79,7 +80,32 @@ export function initSound(data, store, dialog) {
     }
     return { sad, happy, sadBright: bright(sad), happyBright: bright(happy), best, n: list.length };
   }
-  const allFacts = facts(songsFor("all"));
+  const allSongs = songsFor("all");
+  const allFacts = facts(allSongs);
+
+  // The listening example stays the same while the year picker changes the comparison below it.
+  const example = allSongs.find(e => e.song.id === "S_ada74d559d01dd80");
+  if (example?.spotify) {
+    const card = document.getElementById("sound-example");
+    const button = document.getElementById("sound-listen");
+    const player = document.getElementById("sound-player");
+    drawSongRecord(card.querySelector("svg g"), example.song);
+    card.hidden = false;
+    button.addEventListener("click", () => {
+      const open = player.hidden;
+      player.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      button.lastChild.textContent = open ? " Close player" : " Listen to the song";
+      button.firstElementChild.textContent = open ? "×" : "▶";
+      if (open) {
+        const frame = embedFrame(example.spotify, example.title);
+        frame.height = "80";
+        player.replaceChildren(frame, listenLink(example));
+      } else {
+        player.replaceChildren();
+      }
+    });
+  }
 
   // Data & method: coverage of the whole range, and the related-research comparison.
   const cAll = coverage("all"), est = yearOf(last);
@@ -89,8 +115,8 @@ export function initSound(data, store, dialog) {
       (est.est && est.audio ? ` The estimate matched ${est.audio.matched} of its ${est.entries} entries.` : "");
   }
   const rrSound = document.getElementById("rr-sound");
-  if (rrSound) {
-    rrSound.textContent = `Hit Atlas compares two separate model outputs, Astra’s lyric labels and ReccoBeats’ audio estimates, and finds them only weakly related: the strongest of 16 correlations across its ${allFacts.n} songs is r = ${allFacts.best.r.toFixed(2)}.`;
+  if (rrSound && Number.isFinite(allFacts.best?.r)) {
+    rrSound.textContent = `Hit Atlas compares two separate model outputs, Astra’s lyric labels and ReccoBeats’ audio estimates, and finds them only weakly related: the strongest of 16 correlations across its ${allSongs.length} songs is r = ${allFacts.best.r.toFixed(2)}.`;
   }
 
   // ── The headline comparison: share of each group above 0.5 valence, recomputed for the chosen years ──
@@ -106,57 +132,37 @@ export function initSound(data, store, dialog) {
         el("div", { class: "cmp-label" },
           el("span", { class: "cmp-swatch", "aria-hidden": "true" }, ...r.keys.map(k => el("i", { style: `background:${FEELING[k].color}` }))),
           el("span", {}, r.label, n < MIN_N ? el("small", { class: "cmp-few", text: n ? "Few songs: read with care" : "No songs in this selection" }) : null)),
-        el("div", { class: "cmp-track", role: "img", "aria-label": n ? `${pct(p, 0)}: ${r.bright} of ${n} songs score above 0.5` : "No songs" },
+        el("div", { class: "cmp-track", role: "img", "aria-label": n ? `${pct(p, 0)}: ${r.bright} of ${n} songs sound upbeat` : "No songs" },
           el("span", { class: "cmp-bar", style: `width:${p}%` }), el("span", { class: "cmp-half" })),
         el("div", { class: "cmp-val" }, el("b", { text: n ? pct(p, 0) : "–" }), `${r.bright} of ${n} songs`));
     }), el("div", { class: "cmp-axis", "aria-hidden": "true" }, el("span"),
       el("div", {}, ...[0, 50, 100].map(v => el("span", { style: `left:${v}%`, text: `${v}%` }))), el("span")));
     const neither = list.filter(e => sadAngry(e.song) < 50 && joyLove(e.song) < 50).length;
-    document.getElementById("compare-note").textContent =
-      `${inRange(state.range)}: ${list.length} songs with matched audio and annotated lyrics` +
-      (state.range === "all" ? ", each counted once, at its best rank" : "") + `. ${neither} fit neither group.`;
+    document.getElementById("compare-note").textContent = `${list.length} songs with both lyric and audio data. ${neither} fall outside these two groups.`;
   }
 
   // ── How closely lyrics and sound move together, in plain language ──
   const corrHost = document.getElementById("sound-corr");
-  function drawCorr(fx) {
-    if (!fx.best || fx.n < 3 || !Number.isFinite(fx.best.r)) { corrHost.hidden = true; return; }
-    corrHost.hidden = false;
-    const { r, k, f: fk } = fx.best;
-    const feat = FEATURE[fk], feel = FEELING[k].label.toLowerCase(), a = Math.abs(r);
-    // Rules of thumb, stated in Data & method; the wording below follows the same bands.
-    const strength = a < 0.1 ? "barely any link" : a < 0.3 ? "a weak link" : a < 0.5 ? "a moderate link" : "a strong link";
-    const degree = a < 0.3 ? "slightly " : a < 0.5 ? "somewhat " : "";
-    const parts = [
-      el("b", { text: "Do lyrics and sound move together? " }),
-      `${inRange(state.range)}, the strongest of the 16 lyric–sound pairs we tested is ${feel} in the lyrics with ${feat.label.toLowerCase()}: `,
-      el("b", { text: `r = ${r < 0 ? "−" : ""}${a.toFixed(2)}` }), ` across ${fx.n} songs. That is ${strength}. `,
-      `Songs with more ${feel} in their lyrics tend to be ${degree}${r < 0 ? "less" : "more"} ${feat.adj}, but lyric ${feel} accounts for ${a < 0.5 ? "only " : ""}about `,
-      el("b", { text: `${Math.max(1, Math.round(r * r * 100))}%` }), ` of the song-to-song differences in ${feat.label.toLowerCase()} (r² = ${(r * r).toFixed(2)}). `,
-      // A single year has under 100 songs, where the top pick of 16 pairs runs high by chance.
-      fx.n < 200 ? `With only ${fx.n} songs, picking the top pair can overstate the link. ` : "",
-    ];
-    if (state.feature !== fk) {
-      const btn = el("button", { type: "button", class: "link-btn", text: `Show ${feat.label.toLowerCase()} in the chart` });
-      btn.addEventListener("click", () => {
-        state.feature = fk;
-        render(true);
-        featSel.focus({ preventScroll: true });
-        featSel.closest(".panel").scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-      });
-      parts.push(btn);
+  function drawCorr(list) {
+    corrHost.hidden = state.feature !== "danceability";
+    if (corrHost.hidden) return;
+    const r = pearson(list.map(e => e.song.shares[I("joy")]), list.map(e => e.audio.danceability));
+    if (list.length < 3 || !Number.isFinite(r)) {
+      corrHost.textContent = "Too little variation to estimate a correlation for these songs.";
+      return;
     }
-    corrHost.replaceChildren(...parts);
+    const strength = Math.abs(r) < 0.1 ? "near-zero" : Math.abs(r) < 0.3 ? "weak" : Math.abs(r) < 0.5 ? "moderate" : "strong";
+    corrHost.replaceChildren(el("b", { text: "Joy and danceability. " }),
+      `${inRange(state.range)}, their correlation is ${strength} (r = ${r.toFixed(2)} across ${list.length} songs).`);
   }
 
   // ── Controls: the same year picker as the other chapters, with every year together first ──
   const rangeIds = ["all", ...years];
   const rangeAt = () => rangeIds.findIndex(r => String(r) === String(state.range));
-  const yearSel = document.getElementById("sound-year");
   const yearPrev = document.getElementById("sound-prev"), yearNext = document.getElementById("sound-next");
-  yearSel.append(...rangeIds.map(r => el("option", { value: String(r), text: r === "all" ? `All years, ${rangeLabel("all")}` : yearLabel(r, yearOf(r).est) })));
-  const pickRange = r => { state.range = r === "all" ? "all" : +r; render(true); };
-  yearSel.addEventListener("change", () => pickRange(yearSel.value));
+  const pickRange = range => { state.range = range; render(true); };
+  const setYearLabel = yearPicker("sound-year", "Years", data.years.filter(y => y.year >= FIRST_YEAR), pickRange,
+    { allLabel: `All years, ${rangeLabel("all")}` });
   const stepRange = (d, btn) => {
     const i = rangeAt() + d;
     if (i < 0 || i >= rangeIds.length) return;
@@ -202,15 +208,24 @@ export function initSound(data, store, dialog) {
     })).filter(r => r.items.length);
   }
 
+  const explore = document.getElementById("sound-explore");
+  explore.addEventListener("toggle", () => {
+    if (explore.open) render(false);
+    else hideTip();
+  });
+
   function render(animate) {
     const list = songsFor(state.range);
     const f = FEATURE[state.feature];
-    yearSel.value = String(state.range);
+    setYearLabel(state.range);
     yearPrev.disabled = rangeAt() <= 0;
     yearNext.disabled = rangeAt() >= rangeIds.length - 1;
     for (const b of groupToggle.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.group === state.group));
     for (const b of viewToggle.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
     featSel.value = state.feature;
+    drawCompare(facts(list), list);
+    drawExceptions(list);
+    if (!explore.open) return;
     const feat = f.label.toLowerCase(), byFeeling = state.group === "feeling", summary = state.view === "summary";
     document.getElementById("swarm-title").textContent = summary
       ? `Median ${feat} by ${byFeeling ? "the main feeling of the lyrics" : "genre"}`
@@ -218,13 +233,10 @@ export function initSound(data, store, dialog) {
     const groupNote = byFeeling
       ? "Rows group songs by the main feeling of their lyrics, their largest share."
       : "Rows group songs by genre tag; a song with several tags counts in each of its rows.";
-    // Valence is defined once, in the chapter's opening; the other features are defined when chosen.
-    const featNote = f.key === "valence" ? "" : ` ${f.desc}`;
+    const featNote = ` ${f.desc}`;
     document.getElementById("swarm-sub").textContent = summary
       ? `${groupNote} Hover a row for its numbers.${featNote}`
       : `${groupNote} Dots move only up or down to avoid overlapping. Select a dot to open the record and listen.${featNote}`;
-    const fx = facts(list);
-    drawCompare(fx, list);
     const sum = summarize(list, f);
     const overlap = overlapOf(sum.rows);
     document.getElementById("sound-takeaway").replaceChildren(...takeaway(sum, f, overlap));
@@ -233,8 +245,7 @@ export function initSound(data, store, dialog) {
     svgNode.style.display = summary ? "none" : "";
     if (summary) drawSummary(sum, f, overlap);
     else drawSwarm(list, f, animate);
-    drawCorr(fx);
-    drawExceptions(list);
+    drawCorr(list);
     drawTable(list, f, sum);
   }
 
