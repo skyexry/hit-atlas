@@ -127,8 +127,8 @@ function initRail() {
   wide.addEventListener("change", () => setOpen(false, false));
 
   // The current chapter is the last one whose top has passed a line a third of the way down the
-  // page; at the very bottom, the last one. The rail marks it and tags the chapter after it as
-  // next; on narrow screens the masthead names both, so the next chapter is always one tap away.
+  // page; at the very bottom, the last one. The rail highlights the current chapter.
+  // On narrow screens the masthead also links to the next chapter.
   const hereNo = document.getElementById("here-no"), hereName = document.getElementById("here-name");
   const nextLink = document.getElementById("next-link");
   const nextNo = document.getElementById("next-no"), nextName = document.getElementById("next-name");
@@ -147,7 +147,6 @@ function initRail() {
     current = n;
     links.forEach((a, i) => {
       if (i === n) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-      a.toggleAttribute("data-next", i === n + 1);
     });
     hereNo.textContent = numberOf(links[n]);
     hereName.textContent = links[n].dataset.short;

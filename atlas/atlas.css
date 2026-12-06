@@ -160,29 +160,28 @@ button, select { font: inherit; color: inherit; }
 .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 /* Each entry: number and short title. */
 .rail a {
-  display: grid; grid-template-columns: 2.1em minmax(0, 1fr); align-items: baseline; gap: 1px 4px;
-  padding: 8px 12px 8px 8px; border-left: 2px solid transparent; border-radius: 0 var(--r-1) var(--r-1) 0;
-  text-decoration: none; color: var(--ink-2); font-size: var(--fs-2); line-height: var(--lh-ui);
+  display: grid; grid-template-columns: 2ch minmax(0, 1fr); align-items: baseline; column-gap: var(--space-4);
+  padding: var(--space-3); border-left: 2px solid transparent; border-radius: 0 var(--r-1) var(--r-1) 0;
+  text-decoration: none; color: var(--ink-2); font-size: var(--fs-3); line-height: var(--lh-ui);
 }
 .rail a:hover { color: var(--ink); background: var(--paper-2); }
 .rail a[aria-current="true"] { color: var(--ink); border-left-color: var(--ink); background: var(--paper-2); }
 .rail a[aria-current="true"] .rail-name { font-weight: var(--fw-bold); }
 .rail-no { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--ink); }
 .rail-name { font-weight: var(--fw-semi); }
-/* The chapter after the current one carries a small arrow. */
-.rail a[data-next] .rail-name::after { content: "→"; content: "→" / "next"; margin-left: 8px; color: var(--ink-3); font-weight: var(--fw-regular); }
 .rail-notes { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
 /* Narrow screens: the masthead names the current chapter (on the menu button) and links the next one. */
 .here-no:not(:empty)::after { content: " "; }
 .here-no { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 .next-link { display: none; }
 @media (min-width: 1100px) {
-  :root { --rail-w: 248px; }
+  :root { --rail-w: clamp(17rem, 22vw, 19rem); }
   main, .site-foot { padding-left: var(--rail-w); }
   .rail {
     position: fixed; z-index: 25; left: 0; top: var(--head-h); bottom: 0; width: var(--rail-w);
-    padding: 24px 16px 24px 12px; overflow-y: auto; border-right: 1px solid var(--rule);
+    padding: var(--space-5) var(--space-4); overflow-y: auto; border-right: 1px solid var(--rule);
   }
+  .rail a { font-size: clamp(var(--fs-3), 1.4vw, var(--fs-4)); }
 }
 @media (max-width: 1099.98px) {
   .menu-btn { display: inline-flex; }
@@ -201,7 +200,6 @@ button, select { font: inherit; color: inherit; }
     transform: translateX(-104%); visibility: hidden; transition: transform var(--dur-ui) ease, visibility 0s linear var(--dur-ui);
   }
   .rail.is-open { transform: none; visibility: visible; transition: transform var(--dur-ui) ease, visibility 0s; }
-  .rail a { font-size: var(--fs-3); padding: 8px 12px 8px 12px; }
   body.menu-open::after { content: ""; position: fixed; inset: var(--head-h) 0 0 0; z-index: 40; background: var(--backdrop); }
 }
 /* Phones: the wordmark gives way so the current and next chapters both fit beside the sound toggle. */
@@ -801,7 +799,8 @@ h1, h2, h3 { margin: 0; }
 .sd-strip-box { position: relative; padding-bottom: 8px; }
 .sd-range { position: absolute; bottom: 0; height: 3px; background: var(--ink); border-radius: var(--r-1); transition: left var(--dur-ui), width var(--dur-ui); }
 .sd-range[hidden] { display: none; }
-.sd-seg.sarc { background-image: radial-gradient(circle, var(--halo) 1.3px, transparent 1.7px); background-size: 7px 7px; background-repeat: repeat-x; background-position: 2px 50%; }
+.sd-seg.sarc, .sd-sarc-sample { background-image: radial-gradient(circle, var(--halo) 1.3px, transparent 1.7px); background-size: 7px 7px; background-repeat: repeat-x; background-position: 2px 50%; }
+.sd-sarc-sample { display: inline-block; width: 26px; height: 10px; margin-right: var(--space-1); vertical-align: middle; background-color: var(--groove-empty); border-radius: var(--r-1); }
 .sd-seg:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; z-index: 1; }
 .sd-strip-empty { flex: 1; align-self: stretch; display: grid; place-items: center; font-size: var(--fs-1); color: var(--label); background: var(--groove-empty); border-radius: var(--r-1); }
 .sd-strip-key { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-1); color: var(--ink-3); margin: 8px 0 0; }
