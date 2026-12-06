@@ -1,7 +1,9 @@
 // Track 03 · Who sang them. Origins of credited artists: strip → map → treemap → songs.
+import { yearPicker, searchPicker } from "./pickers.js";
 import { NAMED_GENRES, GENRE_COLOR, genreBucket, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, textOn, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
 
+const ALL_ORIGINS = "all";
 const SVGNS = "http://www.w3.org/2000/svg";
 const GENRE_ORDER = [...NAMED_GENRES, "Other"];
 const regionName = new Intl.DisplayNames(["en"], { type: "region" });
@@ -40,12 +42,14 @@ function periodStats(data, from, to) {
     o.artists.push(r);
     o.appearances += r.entries.length;
   }
-  for (const o of byOrigin.values()) {
-    o.artists.sort((a, b) => b.entries.length - a.entries.length || a.artist.name.localeCompare(b.artist.name));
-  }
-  const known = d3.sum([...byOrigin.values()], o => o.artists.length);
+  const byAppearances = (a, b) => b.entries.length - a.entries.length || a.artist.name.localeCompare(b.artist.name);
+  for (const o of byOrigin.values()) o.artists.sort(byAppearances);
   const origins = [...byOrigin.values()].sort((a, b) => b.artists.length - a.artists.length || a.code.localeCompare(b.code));
-  return { from, to, byArtist, byOrigin, origins, unknown, known, total: byArtist.size };
+  const allOrigins = {
+    artists: origins.flatMap(o => o.artists).sort(byAppearances),
+    appearances: d3.sum(origins, o => o.appearances),
+  };
+  return { from, to, byArtist, byOrigin, origins, allOrigins, unknown, known: allOrigins.artists.length, total: byArtist.size };
 }
 
 function periodText(from, to, data) {
@@ -102,8 +106,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     if (!keepArtist) state.artist = null;
     state.from = from; state.to = to;
     state.stats = periodStats(data, from, to);
-    const has = code => state.stats.byOrigin.has(code);
-    if (!keepOrigin || !has(state.origin)) {
+    if (state.origin !== ALL_ORIGINS && (!keepOrigin || !state.stats.byOrigin.has(state.origin))) {
       const foreign = state.stats.origins.find(o => o.code !== "US");
       state.origin = (foreign || state.stats.origins[0] || {}).code || null;
     }
@@ -111,7 +114,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     render();
   }
   function setOrigin(code) {
-    if (!state.stats.byOrigin.has(code)) return;
+    if (code !== ALL_ORIGINS && !state.stats.byOrigin.has(code)) return;
     state.origin = code;
     pickDefaultArtist();
     render(["map", "tree", "artist", "table"]);
@@ -120,10 +123,13 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     state.artist = artist;
     render(["tree", "artist"]);
   }
+  function selectedGroup(s) {
+    return s.origin === ALL_ORIGINS ? s.stats.allOrigins : s.stats.byOrigin.get(s.origin);
+  }
   function pickDefaultArtist() {
-    const o = state.stats.byOrigin.get(state.origin);
+    const o = selectedGroup(state);
     const still = o && state.artist && o.artists.find(r => r.artist === state.artist);
-    state.artist = still ? state.artist : (o ? o.artists[0].artist : null);
+    state.artist = still ? state.artist : (o?.artists[0]?.artist ?? null);
   }
   function render(which = Object.keys(views)) {
     for (const k of which) views[k].update(state);
@@ -132,10 +138,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   // ── Era chips and From/To selects ──
   function rangeControls() {
     const chips = document.getElementById("era-chips");
-    const fromSel = document.getElementById("from-year"), toSel = document.getElementById("to-year");
-    for (const sel of [fromSel, toSel]) {
-      for (const y of data.years) sel.append(el("option", { value: y.year, text: yearLabel(y.year, y.est) }));
-    }
+    const setFromLabel = yearPicker("from-year", "From year", data.years, y => setPeriod(y, Math.max(y, state.to)));
+    const setToLabel = yearPicker("to-year", "To year", data.years, y => setPeriod(Math.min(y, state.from), y));
     chips.append(...ERAS.map(e => el("button", { type: "button", class: "chip", "data-era": e.id }, e.label)));
     chips.addEventListener("click", evt => {
       const btn = evt.target.closest("button[data-era]");
@@ -143,11 +147,9 @@ export function initOrigins(data, world, store, dialog, initialYear) {
       const era = ERAS.find(e => e.id === btn.dataset.era);
       setPeriod(era.from, era.to, { keepOrigin: era.id === "all", keepArtist: false });
     });
-    fromSel.addEventListener("change", () => setPeriod(+fromSel.value, Math.max(+fromSel.value, state.to)));
-    toSel.addEventListener("change", () => setPeriod(Math.min(state.from, +toSel.value), +toSel.value));
     return {
       update(s) {
-        fromSel.value = s.from; toSel.value = s.to;
+        setFromLabel(s.from); setToLabel(s.to);
         for (const b of chips.querySelectorAll("button")) {
           const era = ERAS.find(e => e.id === b.dataset.era);
           b.setAttribute("aria-pressed", String(era.from === s.from && era.to === s.to));
@@ -418,22 +420,25 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   function treemap() {
     const host = document.getElementById("origin-tree");
     const head = document.getElementById("tree-head");
-    const select = document.getElementById("origin-select");
+    const updateOrigins = searchPicker("origin-select", "Origin", setOrigin, { value: ALL_ORIGINS, text: "All origins" });
     const legend = document.getElementById("tree-legend");
     const svg = d3.select(host).append("svg").attr("role", "group");
-    select.addEventListener("change", () => setOrigin(select.value));
 
     function update(s) {
       const stats = s.stats;
-      select.replaceChildren(...stats.origins.map(o => el("option", { value: o.code, text: `${nameOf(o.code)} (${o.artists.length})` })));
-      select.value = s.origin || "";
-      const o = stats.byOrigin.get(s.origin);
-      if (!o) { svg.selectAll("*").remove(); head.textContent = "No artists in this period"; return; }
-      head.replaceChildren(el("b", { text: nameOf(o.code) }),
+      updateOrigins(stats.origins.map(o => ({ value: o.code, alias: o.code, text: `${nameOf(o.code)} (${o.artists.length})` })), s.origin);
+      const o = selectedGroup(s);
+      if (!o?.artists.length) {
+        svg.selectAll("*").remove(); svg.attr("aria-label", "No artists in this period");
+        legend.replaceChildren(); head.textContent = "No artists in this period"; return;
+      }
+      const acrossOrigins = s.origin === ALL_ORIGINS;
+      const groupName = acrossOrigins ? "all documented origins" : nameOf(s.origin);
+      head.replaceChildren(el("b", { text: acrossOrigins ? "All documented origins" : groupName }),
         ` · ${o.artists.length} artist${o.artists.length > 1 ? "s" : ""} · ${o.appearances} chart appearance${o.appearances > 1 ? "s" : ""} · ${periodText(s.from, s.to, data)}`);
       const W = host.clientWidth || 600, H = Math.round(Math.max(260, Math.min(440, W * 0.62)));
       svg.attr("viewBox", `0 0 ${W} ${H}`).attr("width", W).attr("height", H)
-        .attr("aria-label", `Treemap of ${o.artists.length} artists from ${nameOf(o.code)}, sized by chart appearances`);
+        .attr("aria-label", `Treemap of ${o.artists.length} artists from ${groupName}, sized by chart appearances`);
       const groups = d3.groups(o.artists, r => r.main).sort((a, b) => GENRE_ORDER.indexOf(a[0]) - GENRE_ORDER.indexOf(b[0]));
       const root = d3.hierarchy({ children: groups.map(([genre, children]) => ({ genre, children })) })
         .sum(d => (d.entries ? d.entries.length : 0))
@@ -461,8 +466,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         .on("click", (evt, d) => setArtist(d.data.artist))
         .on("pointermove", (evt, d) => showTip([
           el("div", { class: "tt-head", text: d.data.artist.name }),
-          el("div", { class: "tt-sub", text: `${d.data.artist.place || nameOf(o.code)} · main chart genre: ${d.data.main}` }),
-          tipRow(GENRE_COLOR[d.data.main], String(d.data.entries.length), `chart appearance${d.data.entries.length > 1 ? "s" : ""} · ${pct(d.value / root.value * 100)} of this origin`),
+          el("div", { class: "tt-sub", text: `${d.data.artist.place || nameOf(d.data.artist.code)} · main chart genre: ${d.data.main}` }),
+          tipRow(GENRE_COLOR[d.data.main], String(d.data.entries.length), `chart appearance${d.data.entries.length > 1 ? "s" : ""} · ${pct(d.value / root.value * 100)} of ${acrossOrigins ? "all documented origins" : "this origin"}`),
           el("div", { class: "tt-note", text: "Click to see the songs" }),
         ], evt.clientX, evt.clientY))
         .on("pointerleave", hideTip);
@@ -478,22 +483,30 @@ export function initOrigins(data, world, store, dialog, initialYear) {
   // ── Artist panel: songs as records ──
   function artistPanel() {
     const box = document.getElementById("artist-detail");
-    const select = document.getElementById("artist-select");
-    select.addEventListener("change", () => {
-      const o = state.stats.byOrigin.get(state.origin);
-      const r = o && o.artists.find(a => String(a.artist.index) === select.value);
-      if (r) setArtist(r.artist);
-    });
+    const updateArtists = searchPicker("artist-select", "Artist", index => setArtist(data.artists[index]));
     function update(s) {
-      const o = s.stats.byOrigin.get(s.origin);
-      select.replaceChildren(...(o ? o.artists : []).map(r => el("option", { value: r.artist.index, text: `${r.artist.name} (${r.entries.length})` })));
+      const o = selectedGroup(s);
+      updateArtists((o?.artists || []).map(r => ({ value: r.artist.index, text: `${r.artist.name} (${r.entries.length})` })), s.artist?.index);
       if (!o || !s.artist) { box.replaceChildren(el("p", { class: "fine", text: "Select an artist tile to see their songs." })); return; }
-      select.value = s.artist.index;
       const r = s.stats.byArtist.get(s.artist);
       const a = s.artist;
-      const entries = r.entries.slice().sort((p, q) => p.year - q.year || p.rank - q.rank);
+      const ranked = r.entries.slice().sort((p, q) => p.rank - q.rank || p.year - q.year || p.order - q.order);
+      const seen = new Set();
+      const top = [], remaining = [];
+      for (const entry of ranked) {
+        const songId = entry.song.annotationSourceId || entry.song.id;
+        if (top.length < 5 && !seen.has(songId)) {
+          seen.add(songId);
+          top.push(entry);
+        } else {
+          remaining.push(entry);
+        }
+      }
+      const entries = [...top, ...remaining];
+      let visibleEntries = top;
       const allTime = data.years.reduce((t, y) => t + data.entries.get(y.year).filter(e => e.song.artists.includes(a)).length, 0);
-      const list = el("ol", { class: "artist-songs" }, ...entries.map(e => {
+      const list = el("ol", { id: "artist-record-list", class: "artist-songs" });
+      function recordRow(e) {
         const svg = document.createElementNS(SVGNS, "svg");
         svg.setAttribute("viewBox", "-50 -50 100 100");
         svg.setAttribute("aria-hidden", "true");
@@ -502,9 +515,27 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         drawSongRecord(g, e.song, { rank: e.rank });
         const btn = el("button", { type: "button", "aria-label": `Open ${e.title}, No. ${e.rank} in ${yearLabel(e.year, data.yearMap.get(e.year).est)}` },
           svg, el("span", { class: "as-meta", text: `No. ${e.rank} · ${yearLabel(e.year, data.yearMap.get(e.year).est)}` }), el("span", { class: "as-title", text: e.title }));
-        btn.addEventListener("click", () => dialog.open(e, entries, { source: "origins" }));
+        btn.addEventListener("click", () => dialog.open(e, visibleEntries, { source: "origins" }));
         return el("li", {}, btn);
-      }));
+      }
+      list.append(...top.map(recordRow));
+      const topLabel = top.length === 5 ? "Top 5 by year-end rank" : "Best year-end ranks";
+      const label = el("span", { class: "disc-label", text: topLabel });
+      const heading = el("h5", { class: "artist-ranks" }, label);
+      if (remaining.length) {
+        const action = el("span", { class: "disc-count", text: `Show all ${entries.length}` });
+        const toggle = el("button", { type: "button", class: "disc-btn", "aria-expanded": "false", "aria-controls": list.id },
+          el("span", { class: "disc-tri", "aria-hidden": "true" }), label, action);
+        heading.replaceChildren(toggle);
+        toggle.addEventListener("click", () => {
+          const expand = visibleEntries === top;
+          visibleEntries = expand ? entries : top;
+          list.replaceChildren(...visibleEntries.map(recordRow));
+          toggle.setAttribute("aria-expanded", String(expand));
+          label.textContent = expand ? "All chart appearances" : topLabel;
+          action.textContent = expand ? `Show top ${top.length}` : `Show all ${entries.length}`;
+        });
+      }
       box.replaceChildren(
         el("h4", { class: "artist-name", text: a.name }),
         el("p", { class: "artist-origin" },
@@ -513,7 +544,7 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         el("p", { class: "artist-count" }, el("b", { text: String(entries.length) }),
           ` chart appearance${entries.length > 1 ? "s" : ""} in ${periodText(s.from, s.to, data)}`,
           allTime !== entries.length ? ` · ${allTime} across all years` : ""),
-        list);
+        heading, list);
     }
     return { update };
   }

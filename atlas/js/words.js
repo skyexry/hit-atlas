@@ -1,4 +1,5 @@
 // Track 02 · The words. Annual word bubbles, a word's trace over time, and the songs behind it.
+import { yearPicker } from "./pickers.js";
 import { dataUrl, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";
 import { gridRows } from "./more.js";
@@ -96,9 +97,7 @@ export function initWords(data, store, dialog) {
   if (rrLove) rrLove.textContent = `In Hit Atlas, the per-song rate went from ${meanRate(1965, 1969).toFixed(1)} uses per 1,000 words in 1965–1969 to ${meanRate(2011, 2015).toFixed(1)} in 2011–2015.`;
 
   // ── Controls ──
-  const sel = document.getElementById("w-year");
-  for (const y of data.years) sel.append(el("option", { value: y.year, text: y.est ? `${y.year} (estimate)` : String(y.year) }));
-  sel.addEventListener("change", () => { stop(); store.set({ year: +sel.value }); });
+  const setYearLabel = yearPicker("w-year", "Chart year", data.years, year => store.set({ year }), { onOpen: stop });
   const prev = document.getElementById("w-prev"), next = document.getElementById("w-next"), play = document.getElementById("w-play");
   const shift = d => { const i = years.indexOf(store.get().year) + d; if (i >= 0 && i < years.length) store.set({ year: years[i] }); };
   prev.addEventListener("click", () => { stop(); shift(-1); });
@@ -117,9 +116,13 @@ export function initWords(data, store, dialog) {
   });
   const suggest = document.getElementById("w-suggest");
   const vocab = [...new Set(years.flatMap(y => lex(y).words.map(w => w[0])))].filter(t => shown(t) === t).sort();
-  suggest.replaceChildren(...vocab.map(t => el("option", { value: t })));
   const form = document.getElementById("w-search"), input = document.getElementById("w-query");
   input.addEventListener("focus", () => loadIndex(), { once: true });
+  input.addEventListener("input", () => {
+    const q = normalize(input.value);
+    const matches = q ? vocab.filter(t => t.startsWith(q)).slice(0, 6) : [];
+    suggest.replaceChildren(...matches.map(t => el("option", { value: t })));
+  });
   form.addEventListener("submit", async evt => {
     evt.preventDefault();
     const q = normalize(input.value);
@@ -393,7 +396,7 @@ export function initWords(data, store, dialog) {
   let lastYear = null;
   store.subscribe((state, changed) => {
     if (!changed.has("year") && !changed.has("word")) return;
-    sel.value = state.year;
+    setYearLabel(state.year);
     prev.disabled = state.year === years[0];
     next.disabled = state.year === years.at(-1);
     drawBubbles(state, lastYear !== null && changed.has("year"));

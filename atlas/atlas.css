@@ -407,8 +407,7 @@ h1, h2, h3 { margin: 0; }
   border-bottom: 1px solid var(--rule);
 }
 .year-picker { display: flex; align-items: center; gap: 8px; }
-/* One select style everywhere: year pickers, From/To, origin and artist, chart feature. */
-.year-picker select, .range-picker select, .inline-select select {
+.range-picker select {
   height: var(--control-h); padding: 0 32px 0 12px; max-width: 15rem;
   font-size: var(--fs-2); font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; color: var(--ink);
   border: 1px solid var(--ink); border-radius: var(--r-1); background-color: var(--paper);
@@ -416,7 +415,7 @@ h1, h2, h3 { margin: 0; }
   background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
   background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
 }
-.year-picker select:hover, .range-picker select:hover, .inline-select select:hover { background-color: var(--paper-2); }
+.range-picker select:hover { background-color: var(--paper-2); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
@@ -621,7 +620,7 @@ h1, h2, h3 { margin: 0; }
 .shelf-sleeve.is-picture .sl-top { padding: 8px; align-items: flex-start; }
 .shelf-sleeve.is-picture .sl-top b, .shelf-sleeve.is-picture .sl-top span { background: var(--ink); color: var(--paper); padding: 3px 8px 2px; border-radius: var(--r-1); font-size: var(--fs-1); }
 .shelf-sleeve.is-picture .sl-label { background: color-mix(in srgb, var(--paper) 93%, transparent); padding: 8px 8px 8px; }
-.shelf-controls .year-picker select { min-width: 7.5em; }
+.shelf-controls .picker-trigger { min-width: 7.5em; }
 
 /* Opening · featured songs and sound */
 .f-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 2px; }
@@ -1011,7 +1010,7 @@ h1, h2, h3 { margin: 0; }
   .controls::-webkit-scrollbar { display: none; }
   .controls .chip-row { flex-wrap: nowrap; }
   .chip, .seg-toggle button { white-space: nowrap; }
-  .year-picker select { font-size: var(--fs-3); }
+  .year-picker .picker-trigger { font-size: var(--fs-3); }
   .big-year small { white-space: nowrap; }
   .crate-head { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
@@ -1049,7 +1048,8 @@ h1, h2, h3 { margin: 0; }
 .artist-name { font-size: var(--fs-5); line-height: var(--lh-tight); margin: 12px 0 4px; }
 .artist-origin { margin: 0 0 4px; color: var(--ink-2); font-size: var(--fs-2); }
 .artist-count { margin: 0 0 12px; font-size: var(--fs-2); }
-.artist-songs { list-style: none; padding: 0; margin: 0; max-height: 470px; overflow: auto; border-top: 1px solid var(--rule); }
+.artist-ranks { margin: 0 0 6px; font-size: var(--fs-2); font-weight: var(--fw-semi); }
+.artist-songs { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
 .artist-songs li { border-bottom: 1px solid var(--paper-3); }
 .artist-songs button {
   width: 100%; display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px;
@@ -1073,6 +1073,43 @@ h1, h2, h3 { margin: 0; }
 
 .wordmark { flex: none; }
 .wordmark span { white-space: nowrap; }
+
+/* Shared year grids and searchable origin and artist menus */
+.picker-trigger {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: var(--control-h); max-width: 100%; padding: 4px 12px; text-align: left; overflow-wrap: anywhere;
+  border: 1px solid var(--ink); border-radius: var(--r-1); background: var(--paper); color: var(--ink);
+  font-size: var(--fs-2); font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.picker-trigger::after { content: ""; flex: none; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.atlas-picker {
+  position: fixed; inset: auto; margin: 0; width: min(20rem, calc(100vw - 16px)); max-height: 70dvh;
+  overflow-y: auto; overscroll-behavior: contain; padding: 12px; border: 1px solid var(--ink);
+  border-radius: var(--r-1); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-1);
+}
+.atlas-picker fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.atlas-picker fieldset + fieldset, .atlas-picker > button + fieldset { margin-top: 12px; }
+.atlas-picker legend { padding: 0; margin-bottom: 4px; color: var(--ink-2); font-size: var(--fs-1); font-weight: var(--fw-semi); }
+.picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.atlas-picker button {
+  min-height: var(--control-h); padding: 3px 6px; border: 1px solid var(--rule); border-radius: var(--r-1);
+  background: transparent; color: var(--ink); font-size: var(--fs-2); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.atlas-picker button:enabled:hover, .picker-trigger:hover { background: var(--paper-2); }
+.atlas-picker button[aria-pressed="true"], .atlas-picker button[aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.atlas-picker input { width: 100%; min-height: var(--control-h); padding: 4px 8px; border: 1px solid var(--ink); border-radius: var(--r-1); background: var(--paper); color: var(--ink); font: inherit; }
+.atlas-picker > button + input { margin-top: 8px; }
+.picker-results { display: grid; gap: 3px; margin-top: 8px; }
+.picker-results button { text-align: left; overflow-wrap: anywhere; }
+.picker-pager { display: flex; gap: 4px; align-items: center; font-size: var(--fs-1); color: var(--ink-2); }
+.picker-pager:has(span:not(:empty)) { margin-top: 8px; }
+.picker-pager span { margin-right: auto; }
+.picker-pager button { min-width: var(--control-h); }
+.picker-pager button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 720px) {
+  #words .controls, #heart .controls, #origins .controls { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  #heart .controls .chip-row, #origins .controls .chip-row { max-width: 100%; overflow-x: auto; }
+}
 
 /* ── Track 02 · The words ───────────────────────────── */
 .word-search { display: inline-flex; align-items: center; gap: 8px; }
@@ -1120,6 +1157,17 @@ h1, h2, h3 { margin: 0; }
 }
 
 /* ── Track 04 · Sad words, happy sound ──────────────── */
+.sound-example:not([hidden]) { display: grid; grid-template-columns: clamp(64px, 9vw, 100px) minmax(0, 1fr); align-items: center; gap: 12px 20px; max-width: 42rem; margin: 0 0 32px; }
+.sound-example > svg { display: block; width: 100%; }
+.sound-example h3 { margin: 0; font-size: var(--fs-4); line-height: var(--lh-head); }
+.sound-example h3 span { margin-left: 6px; font-size: var(--fs-2); font-weight: var(--fw-regular); color: var(--ink-2); }
+.sound-example p { margin: 4px 0 10px; color: var(--ink-2); }
+#sound-player { grid-column: 1 / -1; }
+#sound-player .listen { margin-top: 6px; }
+.sound-compare-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.sound-extra { margin-top: 12px; border-top: 1px solid var(--rule); }
+.sound-extra > .exceptions, .sound-extra > .panel-swarm { margin-top: 16px; }
+.sound-extra .panel { border-top: 0; padding-top: 0; margin-bottom: 16px; }
 /* Headline comparison: two groups on one 0–100% scale */
 .compare { display: grid; gap: 16px; margin: 16px 0 4px; max-width: 980px; }
 .cmp-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 9.5rem; align-items: center; gap: 8px 20px; }

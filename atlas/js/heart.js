@@ -1,4 +1,5 @@
 // Track 01 · The heart of the chart. Linked views around one selected year.
+import { yearPicker } from "./pickers.js";
 import {
   FEELINGS, FEELING, NAMED_GENRES, GENRE_COLOR, genreBucket, COLORS,
   pct, yearLabel, el, showTip, hideTip, tipRow, anchorTip, textOn, statusText, reducedMotion,
@@ -56,9 +57,7 @@ function entryTip(entry, est) {
 // ── Controls ────────────────────────────────────────────────────────────
 function controls(data, store) {
   const years = data.years.map(y => y.year);
-  const select = document.getElementById("year-select");
-  for (const y of data.years) select.append(el("option", { value: y.year, text: y.est ? `${y.year} (estimate)` : String(y.year) }));
-  select.addEventListener("change", () => store.set({ year: +select.value }));
+  const setYearLabel = yearPicker("year-select", "Chart year", data.years, year => store.set({ year }));
   const prev = document.getElementById("year-prev"), next = document.getElementById("year-next");
   const shift = d => {
     const i = years.indexOf(store.get().year) + d;
@@ -85,7 +84,7 @@ function controls(data, store) {
   });
   return {
     update(state) {
-      select.value = state.year;
+      setYearLabel(state.year);
       prev.disabled = state.year === years[0];
       next.disabled = state.year === years.at(-1);
       for (const b of chips.querySelectorAll("button")) b.setAttribute("aria-pressed", String((b.dataset.k || null) === state.emotion));
