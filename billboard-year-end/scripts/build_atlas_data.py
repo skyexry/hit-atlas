@@ -112,7 +112,7 @@ def stamp_site_assets():
     site = OUT.parent.parent
     page = site / "index.html"
     modules = sorted((site / "js").glob("*.js"))
-    assets = [site / "atlas.css", *modules, OUT, OUT.with_name("keywords.json"),
+    assets = [site / "atlas.css", *modules, OUT, OUT.with_name("keywords.json"), OUT.with_name("lyric-excerpts.json"),
               DATA / "lyric_term_index.json", ROOT / "site/d3.min.js", ROOT / "site/world.geojson"]
     digest = hashlib.sha256()
     for asset in assets:

@@ -239,6 +239,15 @@ async function boot() {
   // fonts can rewrap the crate's controls before the observer reports it
   else landOnLoad(target, showcaseTargets.includes(target) ? measureControls : null);
   keepLinksOnTarget();
+  const songId = new URLSearchParams(location.search).get("song");
+  if (target === "#shelf" && songId) {
+    const yearsToSearch = showcaseYear ? [showcaseYear] : [...years].reverse();
+    for (const year of yearsToSearch) {
+      const entries = data.entries.get(year);
+      const entry = entries.find(item => item.song.id === songId);
+      if (entry) { dialog.open(entry, entries, { source: "shelf" }); break; }
+    }
+  }
   window.hitAtlas = { data, store, facts, words, keywords, sound, shelf, dialog }; // handy for checking values in the console
 }
 
