@@ -1,71 +1,43 @@
-<p align="center">
-  <a href="https://skyexry.github.io/hit-atlas/atlas/"><img src="assets/hit-atlas-trailer.gif" alt="Hit Atlas opens on a vinyl record with one groove for each Billboard Year-End chart, 1959 at the edge to the 2026 estimate at the label. The record highlights love, then joy, then sadness and anger as the story moves through the eras." width="100%"></a>
-</p>
+# Hit Atlas
 
-<h1 align="center">Hit Atlas</h1>
+**Where did our love go?** For 44 straight years, love led the lyric feelings on Billboard’s Year-End Hot 100. Yet a song can spend its whole chorus asking about love and still sound heartbroken. Hit Atlas lets you follow that tension from a whole decade down to a single groove.
 
-<p align="center"><b>Where did our love go?</b> Sixty-eight years of Billboard Year-End Hot 100 hits, read groove by groove.</p>
+[**▶ Explore Hit Atlas**](https://skyexry.github.io/hit-atlas/atlas/) &nbsp; / &nbsp; [Open the record shelf](https://skyexry.github.io/hit-atlas/atlas/#shelf)
 
-<p align="center">
-  <a href="https://skyexry.github.io/hit-atlas/atlas/"><b>▶ Play the record</b></a> &nbsp;·&nbsp;
-  <a href="billboard-year-end/data/README.md">The data</a> &nbsp;·&nbsp;
-  <a href="atlas/README.md">How it’s built</a> &nbsp;·&nbsp;
-  <a href="https://skyexry.github.io/hit-atlas/">Earlier views</a>
-</p>
+[![A vinyl record with a groove for every Billboard year. As the opening story moves through the decades, different bands of color light up.](assets/hit-atlas-trailer.gif)](https://skyexry.github.io/hit-atlas/atlas/)
 
-Hit Atlas is an interactive D3.js story about how America’s biggest hits changed: what their lyrics feel, which words they use, where their artists come from, and how they sound. Every song is drawn as a record. Its groove follows the lyric from the first line at the edge to the last line at the label, colored by the feeling of each segment.
+## Start with one record
 
-## Tracklist
+In 1964, the Supremes reached No. 10 on the year-end chart with “Where Did Our Love Go.” Open their record and follow the groove from the outside in. The blue stretches show where Astra tagged the lyrics as sad. Together they cover **73% of the lyric text**. Click a stretch to inspect its annotation.
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="https://skyexry.github.io/hit-atlas/atlas/?year=1979#chart-crate"><img src="assets/track-01-heart.jpg" alt="The 1979 crate: 100 records colored by lyric feeling, beside the year's feeling bar and genre pie chart"></a>
-      <p><b><a href="https://skyexry.github.io/hit-atlas/atlas/?year=1979#chart-crate">01 · The heart of the chart</a></b><br>Love led every chart from 1959 to 2002. Joy led the next 15. Open any year’s crate of 100 records.</p>
-    </td>
-    <td width="50%" valign="top">
-      <a href="https://skyexry.github.io/hit-atlas/atlas/?year=1979#word-explorer"><img src="assets/track-02-words.jpg" alt="Word bubbles for 1979, with love as the largest bubble at the far right, beside its trend over time"></a>
-      <p><b><a href="https://skyexry.github.io/hit-atlas/atlas/?year=1979#word-explorer">02 · The words</a></b><br>“Love” topped 59 of 67 charts, yet fell from 13.4 to 5.1 uses per 1,000 words. Search any word.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="https://skyexry.github.io/hit-atlas/atlas/?year=1983#artist-map"><img src="assets/track-03-origins.jpg" alt="World map for 1983 with one record per origin: 40 U.S. artists and 28 British artists"></a>
-      <p><b><a href="https://skyexry.github.io/hit-atlas/atlas/?year=1983#artist-map">03 · Who sang them</a></b><br>In 1983, half the chart’s artists came from outside the U.S., most of them British.</p>
-    </td>
-    <td width="50%" valign="top">
-      <a href="https://skyexry.github.io/hit-atlas/atlas/#sound-tiles"><img src="assets/track-04-sound.jpg" alt="Beeswarm of song valence by main lyric feeling, with stat tiles above"></a>
-      <p><b><a href="https://skyexry.github.io/hit-atlas/atlas/#sound-tiles">04 · Sad words, happy sound</a></b><br>41% of 2021–2026 hits with mostly sad or angry lyrics still sound bright. Listen to the exceptions.</p>
-    </td>
-  </tr>
-</table>
+[![The Supremes’ record, with a predominantly blue groove and a strip showing the lyric segments in order.](assets/record-up-close.jpg)](https://skyexry.github.io/hit-atlas/atlas/?song=S_794507b41f24871d#shelf)
 
-## One record, up close
+## Five tracks to explore
 
-<p align="center"><img src="assets/record-up-close.jpg" alt="The record for The Supremes' Where Did Our Love Go, No. 10 in 1964: its groove is mostly blue for sadness, with a section-by-section lyric strip and its feeling breakdown" width="85%"></p>
+| Track | What to try |
+| --- | --- |
+| [01 Lyric feelings](https://skyexry.github.io/hit-atlas/atlas/#heart) | Pick a year on the emotion chart, then open its crate. Which individual records account for the color you see across the year? |
+| [02 Lyric words](https://skyexry.github.io/hit-atlas/atlas/?year=1979#word-explorer) | Pick the “love” bubble. Trace how often the word appears, then see which songs repeat it most. |
+| [03 Lyrics vs. sound](https://skyexry.github.io/hit-atlas/atlas/#sound) | Listen to “Last Christmas,” then compare it with other hits. Of 155 songs with mostly sad or angry lyrics in the 2021–2026 sample, **64 (41%)** had an upbeat-sounding recording by the audio measure. |
+| [04 Artist origins](https://skyexry.github.io/hit-atlas/atlas/?year=1983#artist-map) | In 1983, 28 of the 82 credited artists with a documented origin came from the U.K. Select the U.K. on the map to find those artists and their records. |
+| [05 Record shelf](https://skyexry.github.io/hit-atlas/atlas/#shelf) | Search for a song or artist across all years. Open a sleeve to inspect the lyric segments and listen where a recording is available. |
 
-The Supremes’ “Where Did Our Love Go” (No. 10, 1964) gives the project its title, and its lyric is 73% sadness. Select any record on the site to see its sections, its feelings, and where to listen.
+## Behind the grooves
 
-## Liner notes
+Hit Atlas connects **6,801 chart entries**, **6,451 distinct songs** and **53,950 annotated lyric segments**. It covers the published U.S. Billboard Year-End Hot 100 charts from 1959 through 2025, plus a year-to-date estimate for 2026.
 
-| Chart entries | Songs | Artists | Lyric segments | English lyrics indexed | Matched recordings |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 6,801 | 6,451 | 2,838 | 53,950 | 6,216 | 629 |
+Python scripts bring together chart ranks, lyrics, genre tags, artist origins and matched recordings. Astra annotates the feeling expressed in each lyric segment. ReccoBeats estimates properties of the recording, including *valence*, a measure of how positive the music sounds. The D3.js views let readers compare those two readings and inspect the songs behind an aggregate.
 
-- **[Data dictionary](billboard-year-end/data/README.md)**: the nine core tables, sources, and [coverage by year](billboard-year-end/data/README.md#coverage-by-year).
-- **[Lyric emotions](billboard-year-end/data/emotion/README.md)**: segment annotations, song and annual summaries, and the model comparison.
-- **[Build notes](atlas/README.md)**: how the page’s data file is built and checked against the published CSVs.
+[Data dictionary and coverage](billboard-year-end/data/README.md) &nbsp; / &nbsp; [Lyric annotation method](billboard-year-end/data/emotion/README.md) &nbsp; / &nbsp; [Website source and build notes](atlas/README.md)
 
-The charts cover the published 1959–2025 Year-End Hot 100 and a 2026 year-to-date estimate. Feelings are model annotations of lyric text, and audio features come from the recording matched to each entry.
+## Run locally
 
-## Run it locally
+From the repository root, serve the included site and data with Python:
 
 ```sh
-python3 -m http.server
+python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/atlas/>. There is no build step. To rebuild the page data, run `python3 billboard-year-end/scripts/build_atlas_data.py`. To refresh these README images, run `node assets/src/capture.mjs`.
+Open [Hit Atlas on localhost](http://localhost:8000/atlas/). To regenerate the site data after editing the source tables, run `python3 billboard-year-end/scripts/build_atlas_data.py`.
 
-## License
-
-The [MIT License](LICENSE) covers the Hit Atlas team’s original D3 visualization and Python data-processing code, including original D3 code embedded in HTML. Third-party code, datasets, lyrics, and other source material are outside this grant. See the [data sources](billboard-year-end/data/README.md#sources-and-what-we-did) for provenance and the [bundled D3 license](billboard-year-end/site/D3-LICENSE.txt) for D3’s terms.
+Created by **Skye Xi and Jiayi Chen**. The team’s original visualization and data-processing code is available under the [MIT License](LICENSE). Third-party datasets, lyrics and recordings retain their respective terms.
