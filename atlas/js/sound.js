@@ -1,4 +1,4 @@
-// Track 04 · Sad words, happy sound. How the recorded sound of 2021–2026 hits lines up with their lyrics.
+// Track 03 · Sad words, happy sound. How the recorded sound of 2021–2026 hits lines up with their lyrics.
 import { yearPicker } from "./pickers.js";
 import { FEELINGS, FEELING, NAMED_GENRES, GENRE_COLOR, genreBucket, COLORS, pct, yearLabel, el, showTip, hideTip, tipRow, reducedMotion } from "./core.js";
 import { drawSongRecord } from "./record.js";

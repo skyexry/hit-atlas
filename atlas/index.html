@@ -13,29 +13,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&display=swap">
   <!-- atlas release assets -->
-  <link rel="stylesheet" href="atlas.css?v=78a85bbca6cc">
-  <script defer src="../billboard-year-end/site/d3.min.js?v=78a85bbca6cc"></script>
+  <link rel="stylesheet" href="atlas.css?v=d57a42147d82">
+  <script defer src="../billboard-year-end/site/d3.min.js?v=d57a42147d82"></script>
   <script type="importmap">
 {
   "imports": {
-    "./js/core.js": "./js/core.js?v=78a85bbca6cc",
-    "./js/dialog.js": "./js/dialog.js?v=78a85bbca6cc",
-    "./js/heart.js": "./js/heart.js?v=78a85bbca6cc",
-    "./js/keywords.js": "./js/keywords.js?v=78a85bbca6cc",
-    "./js/listen.js": "./js/listen.js?v=78a85bbca6cc",
-    "./js/main.js": "./js/main.js?v=78a85bbca6cc",
-    "./js/more.js": "./js/more.js?v=78a85bbca6cc",
-    "./js/opening.js": "./js/opening.js?v=78a85bbca6cc",
-    "./js/origins.js": "./js/origins.js?v=78a85bbca6cc",
-    "./js/pickers.js": "./js/pickers.js?v=78a85bbca6cc",
-    "./js/record.js": "./js/record.js?v=78a85bbca6cc",
-    "./js/shelf.js": "./js/shelf.js?v=78a85bbca6cc",
-    "./js/sound.js": "./js/sound.js?v=78a85bbca6cc",
-    "./js/words.js": "./js/words.js?v=78a85bbca6cc"
+    "./js/core.js": "./js/core.js?v=d57a42147d82",
+    "./js/dialog.js": "./js/dialog.js?v=d57a42147d82",
+    "./js/heart.js": "./js/heart.js?v=d57a42147d82",
+    "./js/keywords.js": "./js/keywords.js?v=d57a42147d82",
+    "./js/listen.js": "./js/listen.js?v=d57a42147d82",
+    "./js/main.js": "./js/main.js?v=d57a42147d82",
+    "./js/more.js": "./js/more.js?v=d57a42147d82",
+    "./js/opening.js": "./js/opening.js?v=d57a42147d82",
+    "./js/origins.js": "./js/origins.js?v=d57a42147d82",
+    "./js/pickers.js": "./js/pickers.js?v=d57a42147d82",
+    "./js/record.js": "./js/record.js?v=d57a42147d82",
+    "./js/shelf.js": "./js/shelf.js?v=d57a42147d82",
+    "./js/sound.js": "./js/sound.js?v=d57a42147d82",
+    "./js/words.js": "./js/words.js?v=d57a42147d82"
   }
 }
   </script>
-  <script type="module" src="js/main.js?v=78a85bbca6cc"></script>
+  <script type="module" src="js/main.js?v=d57a42147d82"></script>
   <!-- end atlas release assets -->
 </head>
 <body>
@@ -59,8 +59,8 @@
     <li><a href="#opening" data-short="Intro"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Intro</span></a></li>
     <li><a href="#heart" data-short="Lyric feelings"><span class="rail-no">01</span><span class="rail-name">Lyric feelings</span></a></li>
     <li><a href="#words" data-short="Lyric words"><span class="rail-no">02</span><span class="rail-name">Lyric words</span></a></li>
-    <li><a href="#origins" data-short="Artist origins"><span class="rail-no">03</span><span class="rail-name">Artist origins</span></a></li>
-    <li><a href="#sound" data-short="Lyrics vs. sound"><span class="rail-no">04</span><span class="rail-name">Lyrics vs. sound</span></a></li>
+    <li><a href="#sound" data-short="Lyrics vs. sound"><span class="rail-no">03</span><span class="rail-name">Lyrics vs. sound</span></a></li>
+    <li><a href="#origins" data-short="Artist origins"><span class="rail-no">04</span><span class="rail-name">Artist origins</span></a></li>
     <li><a href="#shelf" data-short="Record shelf"><span class="rail-no">05</span><span class="rail-name">Record shelf</span></a></li>
     <li class="rail-notes"><a href="#notes" data-short="Data &amp; method"><span class="rail-no" aria-hidden="true"></span><span class="rail-name">Data &amp; method</span></a></li>
   </ol>
@@ -390,106 +390,9 @@
   </section>
 
   <!-- TRACK 03 ─────────────────────────────────────────── -->
-  <section id="origins" class="chapter" aria-labelledby="origins-title">
-    <header class="chapter-head">
-      <p class="track-mark">Track 03</p>
-      <h2 id="origins-title">How American is the American chart?</h2>
-      <p class="dek" id="origins-dek"></p>
-    </header>
-
-    <div class="controls" role="group" aria-label="Choose years for the origin views">
-      <div class="chip-row" id="era-chips" role="group" aria-label="Eras"></div>
-      <div class="range-picker">
-        <span>From</span>
-        <button type="button" class="picker-trigger" id="from-year">From</button>
-        <span>to</span>
-        <button type="button" class="picker-trigger" id="to-year">to</button>
-      </div>
-    </div>
-
-    <figure class="panel panel-strip">
-      <figcaption class="panel-head panel-head-row">
-        <div>
-          <h3 id="strip-title">Artists from outside the U.S., share of each year’s credited artists</h3>
-          <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S.</p>
-          <p class="hint">Drag across the bars to choose years, or click one year. The map below follows.</p>
-        </div>
-        <div class="seg-field" id="strip-measure" role="group" aria-labelledby="strip-measure-label">
-          <span class="seg-label" id="strip-measure-label">Count by</span>
-          <span class="seg-toggle">
-            <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
-            <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
-          </span>
-        </div>
-      </figcaption>
-      <div class="strip-wrap">
-        <svg id="origin-strip" role="img" aria-labelledby="origin-strip-desc"></svg>
-        <p id="origin-strip-desc" class="sr-only"></p>
-        <p class="fine strip-note" id="strip-note" aria-live="polite"></p>
-      </div>
-      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-strip">About this chart</button></p>
-      <div class="about" id="about-strip" role="region" aria-label="About this chart: artists from outside the U.S." hidden>
-        <button type="button" class="about-close" aria-label="Close this note">×</button>
-        <p><b>Reading it.</b> Each bar is one year: the share of its credited artists with a documented origin who came from outside the U.S. The dark part is the U.K. <b>Artists</b> counts each credited artist once a year, however many hits they had. <b>Chart entries</b> counts each entry once, split across its credited artists, so an act with several hits counts several times. <span id="origins-gap-note"></span></p>
-        <p><b>Origins.</b> A performer’s birthplace, or a group’s formation place or documented origin, from Wikidata and artist biographies. It isn’t citizenship, ancestry or residence. Shares leave out artists with no documented origin, and three credit fragments (“the”, “cast”, “:”) are dropped.</p>
-        <p><b>Related research.</b> Verboord &amp; Brandellero (2018) used national singles charts from 1960 to 2010 to study how popular music crosses borders. Hit Atlas measures something narrower: the documented origins of artists on one U.S. chart. <span id="rr-origins"></span></p>
-        <p class="about-src"><b>Sources.</b> <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> · <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1177/0093650215623834" target="_blank" rel="noopener">Verboord &amp; Brandellero (2018) <span aria-hidden="true">↗</span></a></p>
-      </div>
-    </figure>
-    <p class="origin-summary" id="origin-summary" aria-live="polite"></p>
-
-    <figure class="panel panel-map" id="artist-map">
-      <figcaption class="panel-head">
-        <h3 id="map-title">Where the artists came from</h3>
-        <p class="panel-sub">Each circle is one origin. Its area is that place’s share of the chosen years’ artists, on a fixed scale, so circles grow and shrink as you change the years. Select a country to see its artists.</p>
-      </figcaption>
-      <div class="map-wrap"><svg id="origin-map" role="group" aria-label="Map of artist origins"></svg></div>
-      <div class="map-legend" id="map-legend"></div>
-      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; land from Natural Earth</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-map">About this chart</button></p>
-      <div class="about" id="about-map" role="region" aria-label="About this chart: where the artists came from" hidden>
-        <button type="button" class="about-close" aria-label="Close this note">×</button>
-        <p><b>Reading it.</b> A circle’s area is proportional to its place’s share of the artists with a documented origin in the chosen years; the key shows sizes for 1%, 10% and 50%. The scale stays fixed, so the same size means the same share in any period. Each artist counts once in a period, however many years they charted. Circles are nudged apart so none overlap, so one can sit a little off its country. Barbados, the Isle of Man, Singapore and St. Vincent are too small for the basemap; their circles sit at their coordinates.</p>
-        <p class="about-src"><b>Map and sources.</b> Equal Earth projection (<a href="https://doi.org/10.1080/13658816.2018.1504949" target="_blank" rel="noopener">Šavrič, Patterson &amp; Jenny (2019) <span aria-hidden="true">↗</span></a>) on <a href="https://github.com/nvkelso/natural-earth-vector" target="_blank" rel="noopener">Natural Earth <span aria-hidden="true">↗</span></a> land. Origins from <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> and <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a>; aggregation in <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a>.</p>
-      </div>
-    </figure>
-
-    <div class="origin-detail">
-      <section class="panel panel-tree" aria-labelledby="tree-title">
-        <div class="tree-top">
-          <h3 id="tree-title">Artists by origin</h3>
-          <button type="button" class="picker-trigger" id="origin-select">Origin</button>
-        </div>
-        <p class="panel-sub" id="tree-head"></p>
-        <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
-        <div id="origin-tree" class="origin-tree"></div>
-        <div class="tree-legend" id="tree-legend"></div>
-        <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-tree">About this chart</button></p>
-        <div class="about" id="about-tree" role="region" aria-label="About this chart: artists by origin" hidden>
-          <button type="button" class="about-close" aria-label="Close this note">×</button>
-          <p><b>Reading it.</b> Each tile is one artist. Choose a place to filter the chart, or All origins to include every artist with a documented origin. Its area is the artist’s credited chart appearances in the chosen years; each co-credited artist gets one appearance per entry. Its color is the artist’s main chart genre, from the genre tags in Track 01. The tiles use a squarified layout (Bruls, Huizing &amp; van Wijk 2000).</p>
-          <p><b>Names.</b> Hit Atlas files the credit “Paul &amp; Linda McCartney” under the name “Paul”; the artist panel shows the Wikipedia title where it differs.</p>
-          <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1007/978-3-7091-6783-0_4" target="_blank" rel="noopener">Bruls, Huizing &amp; van Wijk (2000) <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a></p>
-        </div>
-      </section>
-      <aside class="panel panel-artist" aria-labelledby="artist-title">
-        <div class="tree-top">
-          <h3 id="artist-title">Their records</h3>
-          <button type="button" class="picker-trigger" id="artist-select">Artist</button>
-        </div>
-        <div id="artist-detail" aria-live="polite"></div>
-      </aside>
-    </div>
-
-    <details class="table-view">
-      <summary id="origin-table-summary">Table view: origins</summary>
-      <div class="table-scroll"><table id="origin-table"></table></div>
-    </details>
-  </section>
-
-  <!-- TRACK 04 ─────────────────────────────────────────── -->
   <section id="sound" class="chapter" aria-labelledby="sound-title">
     <header class="chapter-head">
-      <p class="track-mark">Track 04</p>
+      <p class="track-mark">Track 03</p>
       <h2 id="sound-title">Do sad songs sound sad?</h2>
     </header>
 
@@ -590,6 +493,103 @@
     </details>
   </section>
 
+  <!-- TRACK 04 ─────────────────────────────────────────── -->
+  <section id="origins" class="chapter" aria-labelledby="origins-title">
+    <header class="chapter-head">
+      <p class="track-mark">Track 04</p>
+      <h2 id="origins-title">How American is the American chart?</h2>
+      <p class="dek" id="origins-dek"></p>
+    </header>
+
+    <div class="controls" role="group" aria-label="Choose years for the origin views">
+      <div class="chip-row" id="era-chips" role="group" aria-label="Eras"></div>
+      <div class="range-picker">
+        <span>From</span>
+        <button type="button" class="picker-trigger" id="from-year">From</button>
+        <span>to</span>
+        <button type="button" class="picker-trigger" id="to-year">to</button>
+      </div>
+    </div>
+
+    <figure class="panel panel-strip">
+      <figcaption class="panel-head panel-head-row">
+        <div>
+          <h3 id="strip-title">Artists from outside the U.S., share of each year’s credited artists</h3>
+          <p class="panel-sub"><span class="key-swatch" style="background:var(--ink)"></span>born or formed in the U.K. <span class="key-swatch" style="background:var(--elsewhere)"></span>elsewhere outside the U.S.</p>
+          <p class="hint">Drag across the bars to choose years, or click one year. The map below follows.</p>
+        </div>
+        <div class="seg-field" id="strip-measure" role="group" aria-labelledby="strip-measure-label">
+          <span class="seg-label" id="strip-measure-label">Count by</span>
+          <span class="seg-toggle">
+            <button type="button" data-measure="artists" aria-pressed="true">Artists</button>
+            <button type="button" data-measure="entries" aria-pressed="false">Chart entries</button>
+          </span>
+        </div>
+      </figcaption>
+      <div class="strip-wrap">
+        <svg id="origin-strip" role="img" aria-labelledby="origin-strip-desc"></svg>
+        <p id="origin-strip-desc" class="sr-only"></p>
+        <p class="fine strip-note" id="strip-note" aria-live="polite"></p>
+      </div>
+      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-strip">About this chart</button></p>
+      <div class="about" id="about-strip" role="region" aria-label="About this chart: artists from outside the U.S." hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Reading it.</b> Each bar is one year: the share of its credited artists with a documented origin who came from outside the U.S. The dark part is the U.K. <b>Artists</b> counts each credited artist once a year, however many hits they had. <b>Chart entries</b> counts each entry once, split across its credited artists, so an act with several hits counts several times. <span id="origins-gap-note"></span></p>
+        <p><b>Origins.</b> A performer’s birthplace, or a group’s formation place or documented origin, from Wikidata and artist biographies. It isn’t citizenship, ancestry or residence. Shares leave out artists with no documented origin, and three credit fragments (“the”, “cast”, “:”) are dropped.</p>
+        <p><b>Related research.</b> Verboord &amp; Brandellero (2018) used national singles charts from 1960 to 2010 to study how popular music crosses borders. Hit Atlas measures something narrower: the documented origins of artists on one U.S. chart. <span id="rr-origins"></span></p>
+        <p class="about-src"><b>Sources.</b> <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> · <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a> · <a href="https://doi.org/10.1177/0093650215623834" target="_blank" rel="noopener">Verboord &amp; Brandellero (2018) <span aria-hidden="true">↗</span></a></p>
+      </div>
+    </figure>
+    <p class="origin-summary" id="origin-summary" aria-live="polite"></p>
+
+    <figure class="panel panel-map" id="artist-map">
+      <figcaption class="panel-head">
+        <h3 id="map-title">Where the artists came from</h3>
+        <p class="panel-sub">Each circle is one origin. Its area is that place’s share of the chosen years’ artists, on a fixed scale, so circles grow and shrink as you change the years. Select a country to see its artists.</p>
+      </figcaption>
+      <div class="map-wrap"><svg id="origin-map" role="group" aria-label="Map of artist origins"></svg></div>
+      <div class="map-legend" id="map-legend"></div>
+      <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; land from Natural Earth</span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-map">About this chart</button></p>
+      <div class="about" id="about-map" role="region" aria-label="About this chart: where the artists came from" hidden>
+        <button type="button" class="about-close" aria-label="Close this note">×</button>
+        <p><b>Reading it.</b> A circle’s area is proportional to its place’s share of the artists with a documented origin in the chosen years; the key shows sizes for 1%, 10% and 50%. The scale stays fixed, so the same size means the same share in any period. Each artist counts once in a period, however many years they charted. Circles are nudged apart so none overlap, so one can sit a little off its country. Barbados, the Isle of Man, Singapore and St. Vincent are too small for the basemap; their circles sit at their coordinates.</p>
+        <p class="about-src"><b>Map and sources.</b> Equal Earth projection (<a href="https://doi.org/10.1080/13658816.2018.1504949" target="_blank" rel="noopener">Šavrič, Patterson &amp; Jenny (2019) <span aria-hidden="true">↗</span></a>) on <a href="https://github.com/nvkelso/natural-earth-vector" target="_blank" rel="noopener">Natural Earth <span aria-hidden="true">↗</span></a> land. Origins from <a href="https://www.wikidata.org/wiki/Property:P19" target="_blank" rel="noopener">Wikidata P19 <span aria-hidden="true">↗</span></a> and <a href="https://www.wikidata.org/wiki/Property:P740" target="_blank" rel="noopener">P740 <span aria-hidden="true">↗</span></a>; aggregation in <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a>.</p>
+      </div>
+    </figure>
+
+    <div class="origin-detail">
+      <section class="panel panel-tree" aria-labelledby="tree-title">
+        <div class="tree-top">
+          <h3 id="tree-title">Artists by origin</h3>
+          <button type="button" class="picker-trigger" id="origin-select">Origin</button>
+        </div>
+        <p class="panel-sub" id="tree-head"></p>
+        <p class="panel-sub">Tile area: the artist’s credited chart appearances in these years. Color: the artist’s main chart genre.</p>
+        <div id="origin-tree" class="origin-tree"></div>
+        <div class="tree-legend" id="tree-legend"></div>
+        <p class="chart-foot"><span class="cf-src">Sources: artist origins from Wikidata and artist biographies; genre tags from Perot, <i>Billboard Annual Charts</i></span> <button type="button" class="about-btn" aria-expanded="false" aria-controls="about-tree">About this chart</button></p>
+        <div class="about" id="about-tree" role="region" aria-label="About this chart: artists by origin" hidden>
+          <button type="button" class="about-close" aria-label="Close this note">×</button>
+          <p><b>Reading it.</b> Each tile is one artist. Choose a place to filter the chart, or All origins to include every artist with a documented origin. Its area is the artist’s credited chart appearances in the chosen years; each co-credited artist gets one appearance per entry. Its color is the artist’s main chart genre, from the genre tags in Track 01. The tiles use a squarified layout (Bruls, Huizing &amp; van Wijk 2000).</p>
+          <p><b>Names.</b> Hit Atlas files the credit “Paul &amp; Linda McCartney” under the name “Paul”; the artist panel shows the Wikipedia title where it differs.</p>
+          <p class="about-src"><b>Sources.</b> <a href="https://doi.org/10.1007/978-3-7091-6783-0_4" target="_blank" rel="noopener">Bruls, Huizing &amp; van Wijk (2000) <span aria-hidden="true">↗</span></a> · <a href="js/origins.js" target="_blank" rel="noopener">origins.js <span aria-hidden="true">↗</span></a></p>
+        </div>
+      </section>
+      <aside class="panel panel-artist" aria-labelledby="artist-title">
+        <div class="tree-top">
+          <h3 id="artist-title">Their records</h3>
+          <button type="button" class="picker-trigger" id="artist-select">Artist</button>
+        </div>
+        <div id="artist-detail" aria-live="polite"></div>
+      </aside>
+    </div>
+
+    <details class="table-view">
+      <summary id="origin-table-summary">Table view: origins</summary>
+      <div class="table-scroll"><table id="origin-table"></table></div>
+    </details>
+  </section>
+
   <!-- TRACK 05 ─────────────────────────────────────────── -->
   <section id="shelf" class="chapter" aria-labelledby="shelf-title">
     <header class="chapter-head">
@@ -647,7 +647,7 @@
 
       <section class="note" id="m-recordings" aria-labelledby="m-recordings-h">
         <h3 id="m-recordings-h">Recordings</h3>
-        <p>Audio features come from ReccoBeats for the recording matched to each chart entry. Matches are dense from 2021 on and sparse before, which is why Track 04 starts in 2021. Previews, “Open in Spotify” links and cover art appear only for matched recordings and come from Spotify.</p>
+        <p>Audio features come from ReccoBeats for the recording matched to each chart entry. Matches are dense from 2021 on and sparse before, which is why Track 03 starts in 2021. Previews, “Open in Spotify” links and cover art appear only for matched recordings and come from Spotify.</p>
         <p class="note-files"><a href="https://reccobeats.com/docs/apis/get-track-audio-features" target="_blank" rel="noopener">ReccoBeats audio features <span aria-hidden="true">↗</span></a> · <a href="../billboard-year-end/data/audio_features.csv" target="_blank" rel="noopener">audio_features.csv <span aria-hidden="true">↗</span></a></p>
       </section>
 
@@ -671,7 +671,7 @@
           <li><b>The word “love.”</b> Brand, Acerbi, &amp; Mesoudi (2019), “Cultural evolution of emotional expression in 50 years of song lyrics,” <i>Evolutionary Human Sciences</i>: in 4,913 Billboard Hot 100 songs from 1965 to 2015, the word “love” more than halved (their Figure 1). They pool words across songs, while Hit Atlas weights each song equally. <a href="https://doi.org/10.1017/ehs.2019.11">doi.org/10.1017/ehs.2019.11</a></li>
           <li><b>Romantic themes.</b> Studies of romantic themes in whole songs are mixed, and they measure something different from Astra’s segment-level Love label. Madanikia &amp; Bartholomew (2014), <i>SAGE Open</i>, coded 360 Billboard year-end top-40 songs from 1971 to 2011 and found that romantic-love themes declined. <a href="https://journals.sagepub.com/doi/pdf/10.1177/2158244014547179">doi.org/10.1177/2158244014547179</a></li>
           <li><b>Lyric length and repetition.</b> Parada-Cabaleiro et al. (2024), <i>Scientific Reports</i>, and its correction. Related to Track 02’s length panel, not a test of it. <a href="https://doi.org/10.1038/s41598-024-55742-x">doi.org/10.1038/s41598-024-55742-x</a> · <a href="https://doi.org/10.1038/s41598-024-62519-9">correction</a></li>
-          <li><b>Genre and style.</b> Mauch, MacCallum, Levy, &amp; Leroi (2015), <i>Royal Society Open Science</i>, classified the audio of about 17,000 Hot 100 recordings and found rapid changes in style around 1964, 1983, and 1991. Their styles come from audio, not from Perot’s tags, and they can’t confirm the artist-origin peak in Track 03. <a href="https://doi.org/10.1098/rsos.150081">doi.org/10.1098/rsos.150081</a></li>
+          <li><b>Genre and style.</b> Mauch, MacCallum, Levy, &amp; Leroi (2015), <i>Royal Society Open Science</i>, classified the audio of about 17,000 Hot 100 recordings and found rapid changes in style around 1964, 1983, and 1991. Their styles come from audio, not from Perot’s tags, and they can’t confirm the artist-origin peak in Track 04. <a href="https://doi.org/10.1098/rsos.150081">doi.org/10.1098/rsos.150081</a></li>
           <li><b>Origins.</b> Verboord &amp; Brandellero (2018), <i>Communication Research</i>, study the international flow of popular music across national charts. Hit Atlas measures something narrower: the documented origins of artists on one U.S. chart. <a href="https://doi.org/10.1177/0093650215623834">doi.org/10.1177/0093650215623834</a></li>
           <li><b>Lyrics, sound, and mood.</b> Naseri, Reddy, Correia, Karlgren, &amp; Jones (2022), “The Contribution of Lyrics and Acoustics to Collaborative Understanding of Mood,” arXiv: across nearly a million songs with mood labels drawn from listeners’ playlists, whether lyrics or acoustics mattered more depended on the mood. <a href="https://arxiv.org/abs/2207.05680">arxiv.org/abs/2207.05680</a></li>
         </ul>

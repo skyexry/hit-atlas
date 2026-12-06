@@ -1015,7 +1015,7 @@ h1, h2, h3 { margin: 0; }
   .crate-head { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 
-/* ── Track 03 · Who sang them ───────────────────────── */
+/* ── Track 04 · Who sang them ───────────────────────── */
 .range-picker { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-2); font-weight: var(--fw-semi); }
 .strip-wrap, .map-wrap { position: relative; }
 #origin-strip, #origin-map { display: block; width: 100%; height: auto; overflow: visible; }
@@ -1156,7 +1156,7 @@ h1, h2, h3 { margin: 0; }
   .hero-sound { padding: 4px 12px 4px 8px; }
 }
 
-/* ── Track 04 · Sad words, happy sound ──────────────── */
+/* ── Track 03 · Sad words, happy sound ──────────────── */
 .sound-example:not([hidden]) { display: grid; grid-template-columns: clamp(64px, 9vw, 100px) minmax(0, 1fr); align-items: center; gap: 12px 20px; max-width: 42rem; margin: 0 0 32px; }
 .sound-example > svg { display: block; width: 100%; }
 .sound-example h3 { margin: 0; font-size: var(--fs-4); line-height: var(--lh-head); }
@@ -1199,7 +1199,7 @@ h1, h2, h3 { margin: 0; }
 .sw-stat { font-size: var(--fs-chart); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sw-dir { font-size: var(--fs-chart); fill: var(--ink-2); font-style: italic; }
 .sw-mid, .ax-note { font-size: var(--fs-chart); fill: var(--ink-2); }
-/* Track 04 summary: median dot and middle-half bar per group, with a one-sentence takeaway */
+/* Track 03 summary: median dot and middle-half bar per group, with a one-sentence takeaway */
 .sound-takeaway { font-size: var(--fs-3); max-width: 54rem; margin: 2px 0 12px; }
 .sound-takeaway b { font-weight: var(--fw-bold); }
 .sum-key { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; font-size: var(--fs-1); color: var(--ink-2); margin: 0 0 4px; }
