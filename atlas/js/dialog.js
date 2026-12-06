@@ -444,6 +444,7 @@ export function createSongDialog(data, store) {
     const request = ++inspectorRequest;
     const song = entry.song;
     ins.song = song; ins.entry = entry; ins.mode = "segment"; ins.index = 0; ins.annOpen = null;
+    $("sd-key-sarcasm").hidden = !song.segments?.some(s => s.sarcasm);
     const box = $("sd-inspector"), lead = $("sd-ins-lead");
     $("sd-ins-h").textContent = "Lyric segment";
     $("sd-modes").hidden = true;

@@ -13,28 +13,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&display=swap">
   <!-- atlas release assets -->
-  <link rel="stylesheet" href="atlas.css?v=0f867e70e5f8">
-  <script defer src="../billboard-year-end/site/d3.min.js?v=0f867e70e5f8"></script>
+  <link rel="stylesheet" href="atlas.css?v=d5fa3f8fbbe3">
+  <script defer src="../billboard-year-end/site/d3.min.js?v=d5fa3f8fbbe3"></script>
   <script type="importmap">
 {
   "imports": {
-    "./js/core.js": "./js/core.js?v=0f867e70e5f8",
-    "./js/dialog.js": "./js/dialog.js?v=0f867e70e5f8",
-    "./js/heart.js": "./js/heart.js?v=0f867e70e5f8",
-    "./js/keywords.js": "./js/keywords.js?v=0f867e70e5f8",
-    "./js/listen.js": "./js/listen.js?v=0f867e70e5f8",
-    "./js/main.js": "./js/main.js?v=0f867e70e5f8",
-    "./js/more.js": "./js/more.js?v=0f867e70e5f8",
-    "./js/opening.js": "./js/opening.js?v=0f867e70e5f8",
-    "./js/origins.js": "./js/origins.js?v=0f867e70e5f8",
-    "./js/record.js": "./js/record.js?v=0f867e70e5f8",
-    "./js/shelf.js": "./js/shelf.js?v=0f867e70e5f8",
-    "./js/sound.js": "./js/sound.js?v=0f867e70e5f8",
-    "./js/words.js": "./js/words.js?v=0f867e70e5f8"
+    "./js/core.js": "./js/core.js?v=d5fa3f8fbbe3",
+    "./js/dialog.js": "./js/dialog.js?v=d5fa3f8fbbe3",
+    "./js/heart.js": "./js/heart.js?v=d5fa3f8fbbe3",
+    "./js/keywords.js": "./js/keywords.js?v=d5fa3f8fbbe3",
+    "./js/listen.js": "./js/listen.js?v=d5fa3f8fbbe3",
+    "./js/main.js": "./js/main.js?v=d5fa3f8fbbe3",
+    "./js/more.js": "./js/more.js?v=d5fa3f8fbbe3",
+    "./js/opening.js": "./js/opening.js?v=d5fa3f8fbbe3",
+    "./js/origins.js": "./js/origins.js?v=d5fa3f8fbbe3",
+    "./js/record.js": "./js/record.js?v=d5fa3f8fbbe3",
+    "./js/shelf.js": "./js/shelf.js?v=d5fa3f8fbbe3",
+    "./js/sound.js": "./js/sound.js?v=d5fa3f8fbbe3",
+    "./js/words.js": "./js/words.js?v=d5fa3f8fbbe3"
   }
 }
   </script>
-  <script type="module" src="js/main.js?v=0f867e70e5f8"></script>
+  <script type="module" src="js/main.js?v=d5fa3f8fbbe3"></script>
   <!-- end atlas release assets -->
 </head>
 <body>
@@ -47,7 +47,7 @@
     <span>Hit Atlas</span>
   </a>
   <!-- On narrow screens the next chapter stays one tap away, menu open or not. -->
-  <a class="next-link" id="next-link" href="#heart"><span class="next-tag">Next<span class="sr-only"> chapter:</span></span> <span class="next-name"><span class="here-no" id="next-no">01</span><span id="next-name">Lyric feelings</span> <span aria-hidden="true">→</span></span></a>
+  <a class="next-link" id="next-link" href="#heart"><span class="next-tag">Next<span class="sr-only"> chapter:</span></span> <span class="next-name"><span class="here-no" id="next-no">01</span><span id="next-name">Lyric feelings</span></span></a>
   <button type="button" class="hero-sound" id="hero-sound" aria-pressed="false" aria-controls="now-playing" title="Plays the featured songs as you scroll the opening story. Nothing plays until you turn it on."><span class="hs-icon" aria-hidden="true">♪</span> <span class="hs-text">Sound off</span></button>
 </header>
 
@@ -718,7 +718,11 @@
           <div class="sd-strip" id="sd-strip" role="group" aria-label="Lyric segments, first line to last"></div>
           <div class="sd-range" id="sd-range" aria-hidden="true" hidden></div>
         </div>
-        <p class="sd-strip-key"><span>Lyric, first line → last line</span><span id="sd-key-names">Section names: <b id="sd-key-transcript">marked in transcript</b><span id="sd-key-dot"> · </span><i id="sd-key-inferred" class="inferred">inferred</i></span></p>
+        <p class="sd-strip-key">
+          <span>Lyric, first line → last line</span>
+          <span id="sd-key-sarcasm" hidden><span class="sd-sarc-sample" aria-hidden="true"></span>Dots mark sarcasm flagged by Astra</span>
+          <span id="sd-key-names">Section names: <b id="sd-key-transcript">marked in transcript</b><span id="sd-key-dot"> · </span><i id="sd-key-inferred" class="inferred">inferred</i></span>
+        </p>
       </div>
     </div>
     <section class="sd-inspect" aria-labelledby="sd-ins-h">
