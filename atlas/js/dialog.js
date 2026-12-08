@@ -52,6 +52,7 @@ async function localLyricFixture(songId) {
     return null;
   }
 }
+const readerShards = new Map();
 let excerptsPromise;
 async function loadLyricFixture(songId, reviewSongs) {
   if (reviewSongs.has(songId)) return reviewSongs.get(songId);
@@ -62,7 +63,19 @@ async function loadLyricFixture(songId, reviewSongs) {
       if (!response.ok) throw new Error("Lyric excerpts unavailable");
       return response.json();
     }).catch(() => { excerptsPromise = null; return {}; });
-  return (await excerptsPromise)[songId] ?? null;
+  const excerpt = (await excerptsPromise)[songId];
+  if (excerpt) return excerpt;
+  const shard = songId.slice(2, 4);
+  if (!readerShards.has(shard)) {
+    const request = fetch(dataUrl(`data/reader-lyrics/${shard}.json`))
+      .then(response => {
+        if (!response.ok) throw new Error("Lyric text unavailable");
+        return response.json();
+      })
+      .catch(() => { readerShards.delete(shard); return {}; });
+    readerShards.set(shard, request);
+  }
+  return (await readerShards.get(shard))[songId] ?? null;
 }
 // A transcript lines up when it has the same segments at the same lyric positions.
 // Published positions are rounded to 0.1%, so boundaries may differ by up to 0.11 points.

@@ -114,6 +114,7 @@ def stamp_site_assets():
     modules = sorted((site / "js").glob("*.js"))
     assets = [site / "atlas.css", *modules, OUT, OUT.with_name("keywords.json"), OUT.with_name("lyric-excerpts.json"),
               DATA / "lyric_term_index.json", ROOT / "site/d3.min.js", ROOT / "site/world.geojson"]
+    assets.extend(sorted((site / "data/reader-lyrics").glob("*.json")))
     digest = hashlib.sha256()
     for asset in assets:
         digest.update(asset.relative_to(site.parent).as_posix().encode() + b"\0")
