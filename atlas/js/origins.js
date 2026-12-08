@@ -144,8 +144,9 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     chips.addEventListener("click", evt => {
       const btn = evt.target.closest("button[data-era]");
       if (!btn) return;
-      const era = ERAS.find(e => e.id === btn.dataset.era);
-      setPeriod(era.from, era.to, { keepOrigin: era.id === "all", keepArtist: false });
+      const eraId = btn.getAttribute("aria-pressed") === "true" ? "all" : btn.dataset.era;
+      const era = ERAS.find(e => e.id === eraId);
+      setPeriod(era.from, era.to, { keepOrigin: eraId === "all", keepArtist: false });
     });
     return {
       update(s) {
@@ -255,7 +256,8 @@ export function initOrigins(data, world, store, dialog, initialYear) {
         .on("end", evt => {
           if (silent || !evt.sourceEvent) return;
           if (!evt.selection) { // a click without dragging picks that one year
-            const yr = yearAt(d3.pointer(evt.sourceEvent, root.node())[0]);
+            const pointer = evt.sourceEvent.changedTouches?.[0] ?? evt.sourceEvent;
+            const yr = yearAt(d3.pointer(pointer, root.node())[0]);
             setPeriod(yr, yr);
             return;
           }
@@ -292,7 +294,10 @@ export function initOrigins(data, world, store, dialog, initialYear) {
     function update(s) {
       if (!x) return;
       silent = true;
-      gBrush.call(brush.move, [Math.max(0, x(s.from) - 1), Math.min(innerW, x(s.to) + x.bandwidth() + 1)]);
+      // Leave the overlay clear at full extent so dragging starts a new range.
+      const selection = s.from === first && s.to === last ? null
+        : [Math.max(0, x(s.from) - 1), Math.min(innerW, x(s.to) + x.bandwidth() + 1)];
+      gBrush.call(brush.move, selection);
       silent = false;
     }
     return { update, resize: layout, init: layout() };
